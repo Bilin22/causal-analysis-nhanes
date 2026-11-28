@@ -88,7 +88,7 @@ bin <- function(cond, x) if_else(is.na(x), NA_integer_, as.integer(cond))
 d <- d |>
   mutate(
     age     = RIDAGEYR,
-    female  = as.integer(RIAGENDR == 2),
+    gender  = factor(RIAGENDR, levels = 1:2, labels = c("Male", "Female")),
     race    = factor(RIDRETH3, levels = c(3, 1, 2, 4, 6, 7),
                      labels = c("NH White","Mexican Am","Other Hisp","NH Black","NH Asian","Other")),
     educ    = factor(case_when(DMDEDUC2 %in% 1:2 ~ "<HS", DMDEDUC2 == 3 ~ "HS/GED",
@@ -100,7 +100,6 @@ d <- d |>
     insured  = bin(HIQ011 == 1, HIQ011),
     food_insecure = bin(FSDAD %in% 2:4, FSDAD),
     hh_size  = DMDHHSIZ,                                 # 7 = 7+
-    born_us  = bin(DMDBORN4 == 1, DMDBORN4),
     smoke    = factor(case_when(SMQ020 == 2 ~ "Never", SMQ040 == 3 ~ "Former",
                                 SMQ040 %in% 1:2 ~ "Current"),
                       levels = c("Never","Former","Current")),
@@ -172,24 +171,30 @@ flow
 ## 2.4 Save
 
 ```{r save}
-core  <- c("age","female","race","educ","married","pir","employed")
-extra <- c("insured","food_insecure","hh_size","born_us","smoke","drinks_wk","mvpa_min",
-           "cvd","cancer","copd","diabetes","hypertension")
-covs  <- c(core, extra)
-keep  <- c("SEQN","SDMVPSU","SDMVSTRA","WTMEC2YR","sjl_1h","social_jetlag",
-           "phq9","phq_nosleep", covs, "sleep_avg")       # 28 columns
+## Analysis names (new = old). select() renames, so everything below and the
+## saved files use the names on the left.
+design <- c(id = "SEQN", psu = "SDMVPSU", strata = "SDMVSTRA", weight_mec = "WTMEC2YR")
+a_y    <- c(sjl_ge1h = "sjl_1h", sjl_hours = "social_jetlag",
+            phq9_score = "phq9", phq8_nosleep = "phq_nosleep")
+core   <- c(age = "age", gender = "gender", race = "race", education = "educ",
+            married = "married", income_poverty_ratio = "pir", employed = "employed")
+extra  <- c(insured = "insured", food_insecure = "food_insecure", household_size = "hh_size",
+            smoking_status = "smoke", drinks_per_week = "drinks_wk",
+            mvpa_min_per_week = "mvpa_min", cardiovascular_disease = "cvd", cancer = "cancer",
+            copd = "copd", diabetes = "diabetes", hypertension = "hypertension")
+keep   <- c(design, a_y, core, extra, sleep_hours_avg = "sleep_avg")   # 27 columns
+covs   <- names(c(core, extra))
 
 sjl_dep     <- d |> filter(in_sample) |> select(all_of(keep))   # analysis rows
 sjl_dep_all <- d |> select(all_of(keep), in_sample)             # all rows, for survey design
-saveRDS(sjl_dep,     file.path(data_dir, "sjl_dep.rds"))
-saveRDS(sjl_dep_all, file.path(data_dir, "sjl_dep_all.rds"))
-# CSV copies (for Python/Excel): factors are written as integer codes 1..k in
-# level order (1 = reference level); the codebook maps codes to labels.
-# race is nominal: treat its codes as categories (dummies), never as a number.
-# The .rds files keep the factors; prefer them in R.
-fac_vars <- c("race", "educ", "smoke")
-to_codes <- function(x) mutate(x, across(all_of(fac_vars), as.integer))
-codebook <- bind_rows(lapply(fac_vars, \(v) tibble(variable = v,
+# Outputs are CSV only: gender and race are written as text labels;
+# education and smoking_status as integer codes 1..k in level order
+# (1 = reference level), mapped to labels in the codebook.
+# In R, restore the factors after read.csv(): gender (ref Male), race (ref NH White),
+# education and smoking_status (codes -> codebook labels).
+code_vars <- c("education", "smoking_status")
+to_codes  <- function(x) mutate(x, across(all_of(code_vars), as.integer))
+codebook  <- bind_rows(lapply(code_vars, \(v) tibble(variable = v,
   code = seq_along(levels(sjl_dep[[v]])), label = levels(sjl_dep[[v]]))))
 write.csv(to_codes(sjl_dep),     file.path(data_dir, "sjl_dep.csv"),     row.names = FALSE)
 write.csv(to_codes(sjl_dep_all), file.path(data_dir, "sjl_dep_all.csv"), row.names = FALSE)
@@ -206,26 +211,26 @@ miss[miss > 0]
 ```
 
 ```{r eda-table1}
-fac <- c("female","race","educ","married","employed","insured","food_insecure",
-         "born_us","smoke","cvd","cancer","copd","diabetes","hypertension")
-t1 <- CreateTableOne(vars = c(covs, "sleep_avg"), strata = "sjl_1h", data = sjl_dep,
+fac <- c("gender","race","education","married","employed","insured","food_insecure",
+         "smoking_status","cardiovascular_disease","cancer","copd","diabetes","hypertension")
+t1 <- CreateTableOne(vars = c(covs, "sleep_hours_avg"), strata = "sjl_ge1h", data = sjl_dep,
                      factorVars = fac, test = FALSE)
 print(t1, smd = TRUE)          # unadjusted SMD: which covariates are imbalanced
 write.csv(print(t1, smd = TRUE, printToggle = FALSE), file.path(res_dir, "table1.csv"))
 
-des <- svydesign(id = ~SDMVPSU, strata = ~SDMVSTRA, weights = ~WTMEC2YR, nest = TRUE,
-                 data = filter(sjl_dep_all, !is.na(WTMEC2YR) & WTMEC2YR > 0))
+des <- svydesign(id = ~psu, strata = ~strata, weights = ~weight_mec, nest = TRUE,
+                 data = filter(sjl_dep_all, !is.na(weight_mec) & weight_mec > 0))
 des_s <- subset(des, in_sample)                        # domain analysis
-t1w <- svyCreateTableOne(vars = c(covs, "sleep_avg"), strata = "sjl_1h", data = des_s,
+t1w <- svyCreateTableOne(vars = c(covs, "sleep_hours_avg"), strata = "sjl_ge1h", data = des_s,
                          factorVars = fac, test = FALSE)
 print(t1w, smd = TRUE)
 ```
 
 ```{r eda-plots}
-p1 <- ggplot(sjl_dep, aes(social_jetlag)) + geom_histogram(binwidth = 0.25) +
+p1 <- ggplot(sjl_dep, aes(sjl_hours)) + geom_histogram(binwidth = 0.25) +
   geom_vline(xintercept = 1, linetype = 2) + labs(x = "Social jetlag (h)")
-p2 <- ggplot(sjl_dep, aes(phq9)) + geom_histogram(binwidth = 1) + labs(x = "PHQ-9 score")
-p3 <- ggplot(sjl_dep, aes(factor(sjl_1h), phq9)) + geom_boxplot() +
+p2 <- ggplot(sjl_dep, aes(phq9_score)) + geom_histogram(binwidth = 1) + labs(x = "PHQ-9 score")
+p3 <- ggplot(sjl_dep, aes(factor(sjl_ge1h), phq9_score)) + geom_boxplot() +
   labs(x = "Social jetlag >= 1 h", y = "PHQ-9 score")
 p1; p2; p3
 ggsave(file.path(res_dir, "hist_sjl.png"), p1, width = 5, height = 3.5)
@@ -234,19 +239,19 @@ ggsave(file.path(res_dir, "box_phq9_sjl.png"), p3, width = 5, height = 3.5)
 ```
 
 ```{r eda-naive}
-mean(sjl_dep$sjl_1h)                                     # share treated
-t.test(phq9 ~ sjl_1h, data = sjl_dep)                    # unweighted naive difference
-svyttest(phq9 ~ sjl_1h, design = des_s)                  # survey-weighted naive difference
+mean(sjl_dep$sjl_ge1h)                                     # share treated
+t.test(phq9_score ~ sjl_ge1h, data = sjl_dep)                    # unweighted naive difference
+svyttest(phq9_score ~ sjl_ge1h, design = des_s)                  # survey-weighted naive difference
 ```
 
 ```{r eda-cor}
 ## Correlation of each covariate with A and with Y (complete cases), to guide PS
 ## variable selection: keep outcome predictors, be wary of A-only predictors (instruments)
-cc <- na.omit(sjl_dep[c(covs, "sjl_1h", "phq9")])
+cc <- na.omit(sjl_dep[c(covs, "sjl_ge1h", "phq9_score")])
 X  <- model.matrix(~ ., cc[covs])[, -1]
 cors <- data.frame(var = colnames(X),
-                   cor_A = round(cor(X, cc$sjl_1h)[, 1], 3),
-                   cor_Y = round(cor(X, cc$phq9)[, 1], 3))
+                   cor_A = round(cor(X, cc$sjl_ge1h)[, 1], 3),
+                   cor_Y = round(cor(X, cc$phq9_score)[, 1], 3))
 cors[order(-abs(cors$cor_A)), ]
 write.csv(cors, file.path(res_dir, "cor_A_Y.csv"), row.names = FALSE)
 ```

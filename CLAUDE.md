@@ -8,7 +8,7 @@
 - Grading: originality of the question 4, appropriateness and sophistication of methods 10, writing 6.
 
 ## Status
-- **Causal question (2026-11-28): social jetlag ≥ 1 h (`sjl_1h`) → PHQ-9 depression score (`phq9`)**, main analysis = propensity-score methods with PS variable selection. Sensitivity outcome `phq_nosleep` (PHQ-9 without the sleep item). Other candidates (coffee → liver fat, etc.) remain options; see `doc/WIP.md`.
+- **Causal question (2026-11-28): social jetlag ≥ 1 h (`sjl_ge1h`) → PHQ-9 depression score (`phq9_score`)**, main analysis = propensity-score methods with PS variable selection. Sensitivity outcome `phq8_nosleep` (PHQ-9 without the sleep item). Other candidates (coffee → liver fat, etc.) remain options; see `doc/WIP.md`.
 - Record decisions and progress in `doc/WIP.md`. Write the question and analysis plan in `doc/method.md` and the data and variable notes in `doc/data_description.md`.
 - Capture changes in scripts and doc.
 
@@ -25,16 +25,17 @@ reference/  course PS guide + R template (links to notes/ inside point to files 
 
 ## Data pipeline (in progress)
 - Data come from the `nhanesA` R package (`nhanes("DEMO_L", translated = FALSE)` and so on). `translated = FALSE` keeps the numeric codes, so the missing codes (7/9, 77/99, 777/999, 7777/9999) can be recoded explicitly. **The codes differ by variable.** For example, 7 and 9 are valid values of `ALQ121`.
-- `scripts/data_cleaning.Rmd` is the only build. Part 1 (load, missing codes, covariates) is shared; Part 2 is the social jetlag → depression section, which saves `data/sjl_dep.rds` (analysis rows) and `data/sjl_dep_all.rds` (all rows + `in_sample`, for survey domain analysis) and writes EDA to `results/eda/`. Raw downloads are cached in `data/raw_sjl.rds`; delete it to re-download.
+- `scripts/data_cleaning.Rmd` is the only build. Part 1 (load, missing codes, covariates) is shared; Part 2 is the social jetlag → depression section, which saves CSV only: `data/sjl_dep.csv` (analysis rows), `data/sjl_dep_all.csv` (all rows + `in_sample`, for survey domain analysis) and `data/sjl_dep_codebook.csv`, and writes EDA to `results/eda/`. In R, restore the factors after `read.csv()` (`gender` ref Male, `race` ref NH White, `education`/`smoking_status` codes → codebook labels). Raw downloads are cached in `data/raw_sjl.rds`; delete it to re-download.
 - Knitting sets the working directory to `scripts/`, so read and write data with `here::here("data", ...)`.
 - Sample: age ≥ 20 (settled: `DMDEDUC2` is asked of 20+ only), MEC-examined (`RIDSTATR == 2`), not pregnant.
-- Don't drop incomplete cases in the build. Subset and handle missing data per question; for example, `pir` is about 10–15% missing.
+- Don't drop incomplete cases in the build. Subset and handle missing data per question; for example, `income_poverty_ratio` (`pir`) is about 10–15% missing.
+- The saved SJL datasets use readable column names (`id`, `psu`, `strata`, `weight_mec`, `education`, ...), set by one new = old map at the save step; see `doc/data_description.md` §0.
 
 ## NHANES conventions
-- Survey design: `SDMVPSU`, `SDMVSTRA`, and `WTMEC2YR` (exam weight). For analyses that use dietary or caffeine data (both 24-h recalls), use `WTDR2D`.
+- Survey design: `SDMVPSU`, `SDMVSTRA`, and `WTMEC2YR` (exam weight); `psu`, `strata`, `weight_mec` in the saved SJL datasets. For analyses that use dietary or caffeine data (both 24-h recalls), use `WTDR2D`.
 - Treat `bmi` and `waist` as possible **mediators**. Don't add them as confounders by default; justify the choice with a DAG.
-- Use `phq8` (which drops the sleep item) instead of `phq9` when the exposure or outcome involves sleep.
-- `SEQN` is the respondent ID used for joins.
+- Use `phq8_nosleep` (which drops the sleep item) instead of the PHQ-9 total when the exposure or outcome involves sleep.
+- `SEQN` is the respondent ID used for joins (`id` in the saved SJL datasets).
 
 ## Analysis conventions
 - Follow `reference/causal_analysis_guide.md` and `reference/causal_analysis_template.R`: naive estimate → PS model → overlap check → adjustment → balance (`std.diff`, ASMD < 0.1) → ACE with bootstrap or sandwich SEs.
