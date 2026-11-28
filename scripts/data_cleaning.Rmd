@@ -179,6 +179,10 @@ sjl_dep     <- d |> filter(in_sample) |> select(all_of(keep))   # analysis rows
 sjl_dep_all <- d |> select(all_of(keep), in_sample)             # all rows, for survey design
 saveRDS(sjl_dep,     file.path(data_dir, "sjl_dep.rds"))
 saveRDS(sjl_dep_all, file.path(data_dir, "sjl_dep_all.rds"))
+# CSV copies (for Python/Excel). Factors become text: race/educ/smoke need
+# re-leveling if read back with read.csv; prefer the .rds in R.
+write.csv(sjl_dep,     file.path(data_dir, "sjl_dep.csv"),     row.names = FALSE)
+write.csv(sjl_dep_all, file.path(data_dir, "sjl_dep_all.csv"), row.names = FALSE)
 dim(sjl_dep)
 ```
 
