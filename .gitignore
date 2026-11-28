@@ -1,0 +1,30 @@
+# --- OS / editor ---
+.DS_Store
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+.vscode/
+.idea/
+
+# --- Data (public NHANES; rebuilt locally from scripts/data_cleaning.Rmd) ---
+data/*
+!data/.gitkeep
+*.rds
+*.RData
+*.csv
+*.xpt
+*.XPT
+
+# --- Knit / LaTeX artifacts ---
+*_cache/
+*_files/
+scripts/*.html
+scripts/*.pdf
+*.log
+*.aux
+*.out
+*.synctex.gz
+
+# --- Local Claude Code settings ---
+.claude/settings.local.json

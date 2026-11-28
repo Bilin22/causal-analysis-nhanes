@@ -1,0 +1,19 @@
+---
+title: "data_cleaning"
+output: pdf_document
+---
+
+```{r}
+library(nhanesA)
+library(dplyr)
+library(purrr)
+
+files <- c("DEMO_L","BMX_L","SMQ_L","ALQ_L","MCQ_L","DIQ_L","BPQ_L","HIQ_L",
+           "PAQ_L","SLQ_L","DR1TOT_L","DR2TOT_L","FSQ_L",
+           "LUX_L","DPQ_L","GHB_L","HSCRP_L","BPXO_L")
+
+dat <- map(files, nhanes) |>
+  reduce(left_join, by = "SEQN") |>
+  filter(RIDAGEYR >= 18)   # adults only
+```
+
