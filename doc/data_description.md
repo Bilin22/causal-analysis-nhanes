@@ -19,9 +19,33 @@ Missing data:
 
 ## Variable Description
 
-Clean variables produced by `scripts/build_analytic_dataset.R` (prototype; to be ported into
-`scripts/data_cleaning.Rmd`). All files are from the Aug 2021–Aug 2023 cycle (suffix `_L`),
+Variables are built in `scripts/data_cleaning.Rmd` (the only build file). The **SJL → depression
+dataset** (`data/sjl_dep.rds`) is summarised in §0. Sections 1–5 document variable definitions for all
+candidate questions; those not used by SJL → depression (diet, liver, labs) are kept as a reference for
+porting into a new question section. All files are from the Aug 2021–Aug 2023 cycle (suffix `_L`),
 pulled with `nhanesA::nhanes(<file>, translated = FALSE)` and joined on `SEQN`.
+
+### 0. SJL → depression dataset (`data/sjl_dep.rds`, 5,064 × 28)
+
+Files: DEMO_L, SLQ_L, DPQ_L, OCQ_L, SMQ_L, ALQ_L, PAQ_L, HIQ_L, FSQ_L, MCQ_L, DIQ_L, BPQ_L, BPXO_L.
+Weight: `WTMEC2YR`.
+
+| Group | Columns |
+|---|---|
+| ID / design | SEQN, SDMVPSU, SDMVSTRA, WTMEC2YR |
+| Treatment | `sjl_1h` (SJL ≥ 1 h), `social_jetlag` (h) |
+| Outcome | `phq9` (0–27, main), `phq_nosleep` (0–24, without DPQ030) |
+| Core confounders | age, female, race, educ, married, pir, employed |
+| Other PS candidates | insured, food_insecure, hh_size, born_us, smoke, drinks_wk, mvpa_min, cvd, cancer, copd, diabetes, hypertension |
+| Sensitivity only | sleep_avg |
+
+New variables (not in the tables below):
+- `employed`: OCQ_L `OCD150` ∈ {1, 2} (working, or has a job but not at work last week); 7/9 → NA.
+- `hh_size`: DEMO_L `DMDHHSIZ` (7 = 7+). `born_us`: DEMO_L `DMDBORN4 == 1`; 77/99 → NA.
+- `diabetes` is **self-report only** here (`DIQ010 == 1`), so no lab file (and no `WTPH2YR`) is needed.
+- `hypertension` = 1 if any of BPQ020/BPQ150/SBP ≥ 130/DBP ≥ 80; 0 if none is met and at least one was observed.
+- PHQ naming: the earlier `phq8` (= PHQ-9 minus the sleep item) is renamed `phq_nosleep`; the standard PHQ-8 drops item 9 instead.
+- `data/sjl_dep_all.rds` has all 11,933 rows plus `in_sample`, for survey domain analysis.
 
 ### 1. Source files
 
@@ -39,6 +63,7 @@ pulled with `nhanesA::nhanes(<file>, translated = FALSE)` and joined on `SEQN`.
 | `HIQ_L` | Questionnaire | health insurance | interview |
 | `FSQ_L` | Questionnaire | adult food security (`FSDAD`) | interview (household-level) |
 | `PAQ_L` | Questionnaire | leisure-time activity, sitting time | interview |
+| `OCQ_L` | Questionnaire | employment last week (`OCD150`) | interview |
 | `SLQ_L` | Questionnaire | usual sleep/wake times, workdays vs weekends | interview, age 16+ |
 | `DPQ_L` | Questionnaire | PHQ-9 depression items | interview, age 18+ in public file |
 | `GHB_L` | Lab | HbA1c; carries `WTPH2YR` | blood → `WTPH2YR` |
