@@ -4,8 +4,8 @@ Group project for STAT 931 that applies causal inference methods to NHANES 2021â
 
 ## Getting started
 ```bash
-git clone https://github.com/Bilin22/stat931-causal-nhanes.git
-cd stat931-causal-nhanes
+git clone https://github.com/Bilin22/causal-analysis-nhanes.git
+cd causal-analysis-nhanes
 ```
 
 R packages:
