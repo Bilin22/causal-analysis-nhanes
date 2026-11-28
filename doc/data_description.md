@@ -109,8 +109,8 @@ Role key: **C** = confounder candidate, **M** = possible mediator, **E** = expos
 |---|---|---|---|---|
 | `age` | age at screening (80 = 80+) | years | `DEMO_L: RIDAGEYR` | C |
 | `female` | 1 = female | binary | `RIAGENDR == 2` | C |
-| `race` | race/Hispanic origin (ref: NH White) | factor, 6 levels | `RIDRETH3` | C |
-| `educ` | <HS / HS-GED / some college+ | factor | `DMDEDUC2` (1–2, 3, 4–5) | C |
+| `race` | race/Hispanic origin (ref: NH White) | factor, 6 levels; CSV code 1 NH White, 2 Mexican Am, 3 Other Hisp, 4 NH Black, 5 NH Asian, 6 Other (nominal) | `RIDRETH3` | C |
+| `educ` | <HS / HS-GED / some college+ | factor; CSV code 1 / 2 / 3 | `DMDEDUC2` (1–2, 3, 4–5) | C |
 | `married` | married / living with partner | binary | `DMDMARTZ == 1` | C |
 | `pir` | family income-to-poverty ratio (5 = ≥5) | 0–5 | `INDFMPIR`; ~10–15% missing | C |
 | `insured` | has health insurance | binary | `HIQ_L: HIQ011` | C |
@@ -119,7 +119,7 @@ Role key: **C** = confounder candidate, **M** = possible mediator, **E** = expos
 #### Lifestyle
 | Variable | Description | Type / units | Raw source → derivation | Role |
 |---|---|---|---|---|
-| `smoke` | never / former / current | factor | `SMQ020` = 2 → never; `SMQ040` = 3 → former; 1–2 → current | C |
+| `smoke` | never / former / current | factor; CSV code 1 / 2 / 3 | `SMQ020` = 2 → never; `SMQ040` = 3 → former; 1–2 → current | C |
 | `drinks_wk` | alcoholic drinks per week | drinks/wk | `ALQ121` (drinking days/yr) × `ALQ130` (drinks/day) / 52; 0 if `ALQ111` = 2 or `ALQ121` = 0 | C |
 | `heavy_drink` | > 7/wk (women), > 14/wk (men) | binary | from `drinks_wk` | C / S |
 | `kcal` | mean energy intake, 2 recalls | kcal/day | `DR1TKCAL`, `DR2TKCAL` | C (diet questions) |

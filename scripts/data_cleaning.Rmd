@@ -14,8 +14,12 @@ res_dir  <- here::here("results", "eda")
 dir.create(data_dir, showWarnings = FALSE)
 dir.create(res_dir, recursive = TRUE, showWarnings = FALSE)
 
-library(nhanesA); library(dplyr); library(purrr)
-library(ggplot2); library(tableone); library(survey)
+library(nhanesA)
+library(dplyr)
+library(purrr)
+library(ggplot2)
+library(tableone)
+library(survey)
 ```
 
 # Part 1: shared preprocessing
@@ -179,10 +183,18 @@ sjl_dep     <- d |> filter(in_sample) |> select(all_of(keep))   # analysis rows
 sjl_dep_all <- d |> select(all_of(keep), in_sample)             # all rows, for survey design
 saveRDS(sjl_dep,     file.path(data_dir, "sjl_dep.rds"))
 saveRDS(sjl_dep_all, file.path(data_dir, "sjl_dep_all.rds"))
-# CSV copies (for Python/Excel). Factors become text: race/educ/smoke need
-# re-leveling if read back with read.csv; prefer the .rds in R.
-write.csv(sjl_dep,     file.path(data_dir, "sjl_dep.csv"),     row.names = FALSE)
-write.csv(sjl_dep_all, file.path(data_dir, "sjl_dep_all.csv"), row.names = FALSE)
+# CSV copies (for Python/Excel): factors are written as integer codes 1..k in
+# level order (1 = reference level); the codebook maps codes to labels.
+# race is nominal: treat its codes as categories (dummies), never as a number.
+# The .rds files keep the factors; prefer them in R.
+fac_vars <- c("race", "educ", "smoke")
+to_codes <- function(x) mutate(x, across(all_of(fac_vars), as.integer))
+codebook <- bind_rows(lapply(fac_vars, \(v) tibble(variable = v,
+  code = seq_along(levels(sjl_dep[[v]])), label = levels(sjl_dep[[v]]))))
+write.csv(to_codes(sjl_dep),     file.path(data_dir, "sjl_dep.csv"),     row.names = FALSE)
+write.csv(to_codes(sjl_dep_all), file.path(data_dir, "sjl_dep_all.csv"), row.names = FALSE)
+write.csv(codebook, file.path(data_dir, "sjl_dep_codebook.csv"), row.names = FALSE)
+codebook
 dim(sjl_dep)
 ```
 
