@@ -51,7 +51,7 @@ git push -u origin feat/my-change   # then open a PR on GitHub
 - `data/`: local data (git-ignored)
 - `results/`: figures and tables
 - `report/`: final report
-- `doc/`: working notes (data description, method, WIP log)
+- `doc/`: working notes (data description, method, current progress in WIP)
 - `reference/`: course propensity-score guide and R template
 
 

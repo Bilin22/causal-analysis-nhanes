@@ -8,8 +8,8 @@
 - Grading: originality of the question 4, appropriateness and sophistication of methods 10, writing 6.
 
 ## Status
-- **Causal question (2026-11-28): social jetlag ≥ 1 h (`sjl_ge1h`) → PHQ-9 depression score (`phq9_score`)**, main analysis = propensity-score methods with PS variable selection. The question is decided; the other candidates (coffee → liver fat, etc.) are not pursued and are kept in `doc/WIP.md` for reference. Full statement in `doc/method.md`.
-- Record decisions and progress in `doc/WIP.md`. Write the question and analysis plan in `doc/method.md` and the data and variable notes in `doc/data_description.md`.
+- **Causal question (2026-11-28): social jetlag ≥ 1 h (`sjl_ge1h`) → PHQ-9 depression score (`phq9_score`)**, main analysis = propensity-score methods with PS variable selection. The question is decided; the other candidates (coffee → liver fat, etc.) are not pursued (see git history of `doc/WIP.md`). Full statement in `doc/method.md`.
+- Keep `doc/WIP.md` as a short, plain-language summary of current progress (question, done, next), not a dated log; rewrite it as things change. Write the question and analysis plan in `doc/method.md` and the data and variable notes in `doc/data_description.md`.
 - Capture changes in scripts and doc.
 
 ## Layout
