@@ -1,6 +1,6 @@
-# STAT 931 Final Project — Causal Inference with NHANES 2021–2023
+# Causal Inference with NHANES 2021–2023
 
-Group project for STAT 931 that applies causal inference methods (propensity-score analysis and related methods) to NHANES 2021–2023. The research question is still being decided; see `doc/method.md` and `doc/WIP.md`.
+Group project for STAT 931 that applies causal inference methods to NHANES 2021–2023. 
 
 ## Getting started
 ```bash
@@ -27,4 +27,4 @@ The data are public NHANES files downloaded with `nhanesA`, and they are **not t
 - `doc/`: working notes (data description, method, WIP log)
 - `reference/`: course propensity-score guide and R template
 
-See `CLAUDE.md` for project conventions and the assignment requirements.
+

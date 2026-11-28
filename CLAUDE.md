@@ -1,16 +1,16 @@
-# CLAUDE.md — STAT 931 Final Project (NHANES 2021–2023 causal analysis)
+# CLAUDE.md — NHANES 2021–2023 causal analysis
 
 ## Project
-- Group of 2. Causal inference analysis of NHANES 2021–2023 (Aug 2021–Aug 2023 cycle, files with suffix `_L`).
-- **Due 2026-12-16 23:59** (PDF on LEARN). Peer review due 2026-12-18.
+- Causal inference analysis of NHANES 2021–2023 (Aug 2021–Aug 2023 cycle, files with suffix `_L`).
 - Spec: `931final project_2026.pdf`.
 - Method requirement: **≥2 propensity-score approaches** (e.g. matching, IPW, stratification, doubly robust), or an MSM if the treatment isn't binary, or another method such as IV.
 - Report: ≤15 pages, 12pt. Required sections: Introduction & problem, Assumptions, Method(s) & main results, Conclusion & discussion, Contribution of each member, References and an R code appendix (neither counts toward the page limit).
 - Grading: originality of the question 4, appropriateness and sophistication of methods 10, writing 6.
 
 ## Status
-- **Causal question: not decided yet.** The prototype build already derives these candidate exposures and outcomes: physical activity (`mvpa_min`, `meets_pa`), sleep (`sleep_avg`, `short_sleep`, `social_jetlag`), caffeine (`caff_mg`), depression (`phq8`/`phq9`, `depressed`), liver (`cap`/`steatosis`, `lsm`/`fibrosis`), food insecurity, and `log_crp`.
+- **Causal question: TBD** The prototype build already derives these candidate exposures and outcomes: physical activity (`mvpa_min`, `meets_pa`), sleep (`sleep_avg`, `short_sleep`, `social_jetlag`), caffeine (`caff_mg`), depression (`phq8`/`phq9`, `depressed`), liver (`cap`/`steatosis`, `lsm`/`fibrosis`), food insecurity, and `log_crp`.
 - Record decisions and progress in `doc/WIP.md`. Write the question and analysis plan in `doc/method.md` and the data and variable notes in `doc/data_description.md`.
+- Capture changes in scripts and doc.
 
 ## Layout
 ```

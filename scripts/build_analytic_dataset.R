@@ -31,7 +31,7 @@ raw <- list(
   get("SLQ_L",   c("SLQ300","SLQ310","SLD012","SLQ320","SLQ330","SLD013")),
   get("DPQ_L",   sprintf("DPQ%03d", seq(10, 90, 10))),
   get("LUX_L",   c("LUAXSTAT","LUXCAPM","LUXSMED")),
-  get("GHB_L",   c("LBXGH")),
+  get("GHB_L",   c("LBXGH", "WTPH2YR")),      # WTPH2YR = phlebotomy weight (blood analytes)
   get("HSCRP_L", c("LBXHSCRP")),
   get("BPXO_L",  c(paste0("BPXOSY", 1:3), paste0("BPXODI", 1:3))),
   get("DR1TOT_L",c("DR1DRSTZ","DR1TCAFF","DR1TKCAL","WTDRD1","WTDR2D")),
@@ -141,19 +141,66 @@ d <- d |>
     log_crp = log(LBXHSCRP + 0.01)
   )
 
+
+## ---- 3b. Coffee / tea / caffeine timing from the per-food files ---------------
+## DR1IFF_L / DR2IFF_L have ONE ROW PER FOOD ITEM -> summarise to one row per person.
+## Coffee is identified from the USDA food descriptions (DRXFCD_L).
+fcd <- nhanes("DRXFCD_L", translated = FALSE) |> rename_with(toupper)
+desc_col <- intersect(c("DRXFCLD", "DRXFCSD"), names(fcd))[1]
+fcd <- fcd |>
+  transmute(food_code = DRXFDCD, desc = tolower(.data[[desc_col]])) |>
+  mutate(is_coffee = grepl("^coffee", desc) & !grepl("creamer|cake|ice cream|candy", desc),
+         is_decaf  = is_coffee & grepl("decaf", desc),
+         is_tea    = grepl("^tea", desc))
+
+clock_hr <- function(t) if (is.numeric(t)) t / 3600 else       # SAS time = seconds
+  sapply(strsplit(as.character(t), ":"), \(z) as.numeric(z[1]) + as.numeric(z[2]) / 60)
+
+iff_day <- function(f, day) {
+  pre <- paste0("DR", day)
+  nhanes(f, translated = FALSE) |> rename_with(toupper) |>
+    transmute(SEQN, food_code = .data[[paste0(pre, "IFDCD")]],
+              grams = .data[[paste0(pre, "IGRMS")]],
+              caff  = .data[[paste0(pre, "ICAFF")]],
+              hr    = clock_hr(.data[[paste0(pre, "_020")]])) |>
+    left_join(fcd, by = "food_code") |>
+    group_by(SEQN) |>
+    summarise(coffee_g = sum(grams[is_coffee & !is_decaf], na.rm = TRUE),
+              decaf_g  = sum(grams[is_decaf], na.rm = TRUE),
+              tea_g    = sum(grams[is_tea], na.rm = TRUE),
+              caff_pm  = sum(caff[hr >= 14], na.rm = TRUE),       # caffeine after 2 pm
+              .groups = "drop")
+}
+bev <- full_join(iff_day("DR1IFF_L", 1), iff_day("DR2IFF_L", 2),
+                 by = "SEQN", suffix = c("_1", "_2")) |>
+  mutate(coffee_cups = (coffee_g_1 + coffee_g_2) / 2 / 240,       # 8 fl oz cup ~ 240 g
+         decaf_cups  = (decaf_g_1  + decaf_g_2)  / 2 / 240,       # negative-control exposure
+         tea_cups    = (tea_g_1    + tea_g_2)    / 2 / 240,
+         caff_pm_mg  = (caff_pm_1  + caff_pm_2)  / 2) |>
+  select(SEQN, coffee_cups, decaf_cups, tea_cups, caff_pm_mg)
+
+d <- d |>
+  left_join(bev, by = "SEQN") |>
+  mutate(across(c(coffee_cups, decaf_cups, tea_cups, caff_pm_mg),
+                ~ if_else(diet_ok, coalesce(.x, 0), NA_real_)),  # reliable recalls only
+         coffee_cat = cut(coffee_cups, c(-Inf, 1e-9, 2, Inf), right = FALSE,
+                          labels = c("None", "<2 cups", ">=2 cups")),
+         late_caff  = as.integer(caff_pm_mg >= 100))              # >= ~1 cup after 2 pm
+
 ## ---- 4. Keep only the clean columns -------------------------------------------
 analytic <- d |>
-  select(SEQN, SDMVPSU, SDMVSTRA, WTMEC2YR, WTDR2D,
+  select(SEQN, SDMVPSU, SDMVSTRA, WTMEC2YR, WTPH2YR, WTDR2D,
          age, female, race, educ, married, pir, insured, food_insecure,
          bmi, waist, smoke, drinks_wk, heavy_drink,
          sbp, dbp, hba1c, diabetes, hypertension, cvd, cancer, copd, viral_hep,
          mvpa_min, meets_pa, pa_cat, sedentary_hr,
          sleep_avg, short_sleep, social_jetlag, sjl_1h,
          caff_mg, caff_cat, kcal,
+         coffee_cups, coffee_cat, decaf_cups, tea_cups, caff_pm_mg, late_caff,
          phq8, phq9, depressed,
          cap, lsm, steatosis, fibrosis, log_crp)
 
-saveRDS(analytic, "nhanes_2021_23_analytic.rds")
+saveRDS(analytic, here::here("data", "nhanes_2021_23_analytic.rds"))
 
 ## Quick check: missingness of every column
 print(sort(round(colMeans(is.na(analytic)) * 100, 1), decreasing = TRUE))
