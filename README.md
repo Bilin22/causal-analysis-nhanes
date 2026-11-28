@@ -17,7 +17,7 @@ install.packages(c("lightgbm", "glmnet", "oalasso"))
 ```
 
 ## Data
-The data are public NHANES files downloaded with `nhanesA`, and they are **not tracked in git**. Each collaborator rebuilds them locally by knitting `scripts/data_cleaning.Rmd`, which is still being written; `scripts/build_analytic_dataset.R` is a temporary prototype. The output goes to `data/`.
+The data are public NHANES files downloaded with `nhanesA`, and they are **not tracked in git**. Each collaborator rebuilds them locally by knitting `scripts/data_cleaning.Rmd`. The output goes to `data/`.
 
 ## Git workflow
 1. Run `git pull` on `main` before starting work.
