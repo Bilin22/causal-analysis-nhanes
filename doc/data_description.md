@@ -6,14 +6,14 @@
 The National Health and Nutrition Examination Survey (NHANES) is a nationally representative survey conducted by the CDC’s National Center for Health Statistics. It combines interviews, physical examinations, and laboratory tests to assess the health and nutritional status of adults and children in the United States. NHANES data are used extensively in epidemiological research, public health policy, and clinical practice
 guidelines.
 
-The processed dataset used in our analysis merges (..) NHANES 2021-2023 files (...) into a single table of (..) adults aged (20-...). The variables span ...
+The processed dataset for our question (social jetlag → PHQ-9 score) merges 13 NHANES 2021–2023 files
+(DEMO, SLQ, DPQ, OCQ, SMQ, ALQ, PAQ, HIQ, FSQ, MCQ, DIQ, BPQ, BPXO) into a single table of 5,064
+adults aged 20–80 (80 = 80+), with 26 columns: survey design variables, the treatment, the outcome and
+18 candidate confounders (demographics, socioeconomic status, lifestyle and chronic conditions). The
+dataset keeps the real CDC respondent identifiers (SEQN, saved as `id`).
 
-
-The
-dataset retains real CDC respondent identifiers (SEQN).
-
-
-Missing data: 
+Missing data: `income_poverty_ratio` 11.8%, `food_insecure` 6.3%, all other columns ≤ 1%. The build keeps
+incomplete cases; missing data are handled in the analysis (see `doc/method.md`).
 
 
 
@@ -21,11 +21,11 @@ Missing data:
 
 Variables are built in `scripts/data_cleaning.Rmd` (the only build file). The **SJL → depression
 dataset** (`data/sjl_dep.csv`) is summarised in §0. Sections 1–5 document variable definitions for all
-candidate questions; those not used by SJL → depression (diet, liver, labs) are kept as a reference for
+questions we considered; those not used by SJL → depression (diet, liver, labs) are kept as a reference for
 porting into a new question section. All files are from the Aug 2021–Aug 2023 cycle (suffix `_L`),
 pulled with `nhanesA::nhanes(<file>, translated = FALSE)` and joined on `SEQN`.
 
-### 0. SJL → depression dataset (`data/sjl_dep.csv`, 5,064 × 27)
+### 0. SJL → depression dataset (`data/sjl_dep.csv`, 5,064 × 26)
 
 Files: DEMO_L, SLQ_L, DPQ_L, OCQ_L, SMQ_L, ALQ_L, PAQ_L, HIQ_L, FSQ_L, MCQ_L, DIQ_L, BPQ_L, BPXO_L.
 Weight: `WTMEC2YR`.
@@ -37,7 +37,7 @@ Column names are the analysis names set at the save step of `scripts/data_cleani
 |---|---|
 | ID / design | `id` (SEQN), `psu` (SDMVPSU), `strata` (SDMVSTRA), `weight_mec` (WTMEC2YR) |
 | Treatment | `sjl_ge1h` (SJL ≥ 1 h; `sjl_1h`), `sjl_hours` (h; `social_jetlag`) |
-| Outcome | `phq9_score` (0–27, main; `phq9`), `phq8_nosleep` (0–24, without DPQ030; `phq_nosleep`) |
+| Outcome | `phq9_score` (0–27; `phq9`) |
 | Core confounders | age, gender, race, education (`educ`), married, income_poverty_ratio (`pir`), employed |
 | Other PS candidates | insured, food_insecure, household_size (`hh_size`), smoking_status (`smoke`), drinks_per_week (`drinks_wk`), mvpa_min_per_week (`mvpa_min`), cardiovascular_disease (`cvd`), cancer, copd, diabetes, hypertension |
 | Sensitivity only | sleep_hours_avg (`sleep_avg`) |
@@ -53,7 +53,6 @@ New variables (not in the tables below):
 - `household_size`: DEMO_L `DMDHHSIZ` (7 = 7+).
 - `diabetes` is **self-report only** here (`DIQ010 == 1`), so no lab file (and no `WTPH2YR`) is needed.
 - `hypertension` = 1 if any of BPQ020/BPQ150/SBP ≥ 130/DBP ≥ 80; 0 if none is met and at least one was observed.
-- PHQ naming: the earlier `phq8` (= PHQ-9 minus the sleep item) is now `phq8_nosleep` (8 items, sleep item dropped); note the standard PHQ-8 drops item 9 instead.
 - `data/sjl_dep_all.csv` has all 11,933 rows plus `in_sample`, for survey domain analysis.
 
 ### 1. Source files
@@ -166,8 +165,6 @@ Role key: **C** = confounder candidate, **M** = possible mediator, **E** = expos
 | Variable | Description | Type / units | Raw source → derivation | Role |
 |---|---|---|---|---|
 | `phq9_score` (`phq9`) | PHQ-9 total (NA if any item missing) | 0–27 | `DPQ_L: DPQ010–DPQ090` | O |
-| `phq8` | PHQ-9 minus sleep item `DPQ030` | 0–24 | — | **O (use with sleep exposures)** |
-| `depressed` | `phq8` ≥ 10 | binary | — | O |
 | `cap` | median controlled attenuation parameter (liver fat) | dB/m | `LUX_L: LUXCAPM`, only if `LUAXSTAT` = 1 (≥3 h fast, ≥10 valid reads, IQR/median < 30%) | O |
 | `lsm` | median liver stiffness | kPa | `LUX_L: LUXSMED`, same validity rule | O |
 | `steatosis` | `cap` ≥ 274 dB/m (Eddowes 2019) | binary | — | O |

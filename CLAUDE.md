@@ -8,7 +8,7 @@
 - Grading: originality of the question 4, appropriateness and sophistication of methods 10, writing 6.
 
 ## Status
-- **Causal question (2026-11-28): social jetlag ≥ 1 h (`sjl_ge1h`) → PHQ-9 depression score (`phq9_score`)**, main analysis = propensity-score methods with PS variable selection. Sensitivity outcome `phq8_nosleep` (PHQ-9 without the sleep item). Other candidates (coffee → liver fat, etc.) remain options; see `doc/WIP.md`.
+- **Causal question (2026-11-28): social jetlag ≥ 1 h (`sjl_ge1h`) → PHQ-9 depression score (`phq9_score`)**, main analysis = propensity-score methods with PS variable selection. The question is decided; the other candidates (coffee → liver fat, etc.) are not pursued and are kept in `doc/WIP.md` for reference. Full statement in `doc/method.md`.
 - Record decisions and progress in `doc/WIP.md`. Write the question and analysis plan in `doc/method.md` and the data and variable notes in `doc/data_description.md`.
 - Capture changes in scripts and doc.
 
@@ -34,7 +34,7 @@ reference/  course PS guide + R template (links to notes/ inside point to files 
 ## NHANES conventions
 - Survey design: `SDMVPSU`, `SDMVSTRA`, and `WTMEC2YR` (exam weight); `psu`, `strata`, `weight_mec` in the saved SJL datasets. For analyses that use dietary or caffeine data (both 24-h recalls), use `WTDR2D`.
 - Treat `bmi` and `waist` as possible **mediators**. Don't add them as confounders by default; justify the choice with a DAG.
-- Use `phq8_nosleep` (which drops the sleep item) instead of the PHQ-9 total when the exposure or outcome involves sleep.
+- The outcome is the full PHQ-9 score (`phq9_score`). No PHQ-8 / no-sleep-item variant is built or used as a sensitivity analysis (group decision 2026-11-28).
 - `SEQN` is the respondent ID used for joins (`id` in the saved SJL datasets).
 
 ## Analysis conventions

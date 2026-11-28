@@ -147,8 +147,7 @@ summary(d$social_jetlag)
 
 ```{r outcome}
 d <- d |>
-  mutate(phq9        = rowSums(across(all_of(dpq_items))),  # 0-27, NA if any item missing
-         phq_nosleep = phq9 - DPQ030)                       # sensitivity: drop sleep item
+  mutate(phq9 = rowSums(across(all_of(dpq_items))))   # 0-27, NA if any item missing
 summary(d$phq9)
 ```
 
@@ -175,14 +174,14 @@ flow
 ## saved files use the names on the left.
 design <- c(id = "SEQN", psu = "SDMVPSU", strata = "SDMVSTRA", weight_mec = "WTMEC2YR")
 a_y    <- c(sjl_ge1h = "sjl_1h", sjl_hours = "social_jetlag",
-            phq9_score = "phq9", phq8_nosleep = "phq_nosleep")
+            phq9_score = "phq9")
 core   <- c(age = "age", gender = "gender", race = "race", education = "educ",
             married = "married", income_poverty_ratio = "pir", employed = "employed")
 extra  <- c(insured = "insured", food_insecure = "food_insecure", household_size = "hh_size",
             smoking_status = "smoke", drinks_per_week = "drinks_wk",
             mvpa_min_per_week = "mvpa_min", cardiovascular_disease = "cvd", cancer = "cancer",
             copd = "copd", diabetes = "diabetes", hypertension = "hypertension")
-keep   <- c(design, a_y, core, extra, sleep_hours_avg = "sleep_avg")   # 27 columns
+keep   <- c(design, a_y, core, extra, sleep_hours_avg = "sleep_avg")   # 26 columns
 covs   <- names(c(core, extra))
 
 sjl_dep     <- d |> filter(in_sample) |> select(all_of(keep))   # analysis rows

@@ -1,6 +1,10 @@
 # Causal Inference with NHANES 2021–2023
 
-Group project for STAT 931 that applies causal inference methods to NHANES 2021–2023. 
+Group project for STAT 931 that applies causal inference methods to NHANES 2021–2023.
+
+**Causal question:** does social jetlag of at least 1 hour (a shift in sleep timing between weekdays
+and weekends) cause higher depressive symptoms, measured by the PHQ-9 score, in US adults? We estimate
+the average causal effect with propensity-score methods. See `doc/method.md` for the full plan.
 
 ## Getting started
 ```bash
