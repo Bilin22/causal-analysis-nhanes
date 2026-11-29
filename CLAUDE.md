@@ -25,14 +25,14 @@ reference/  course PS guide + R template (links to notes/ inside point to files 
 
 ## Data pipeline (in progress)
 - Data come from the `nhanesA` R package (`nhanes("DEMO_L", translated = FALSE)` and so on). `translated = FALSE` keeps the numeric codes, so the missing codes (7/9, 77/99, 777/999, 7777/9999) can be recoded explicitly. **The codes differ by variable.** For example, 7 and 9 are valid values of `ALQ121`.
-- `scripts/data_cleaning.Rmd` is the only build. Part 1 (load, missing codes, covariates) is shared; Part 2 is the social jetlag → depression section, which saves CSV only: `data/sjl_dep.csv` (analysis rows), `data/sjl_dep_all.csv` (all rows + `in_sample`, for survey domain analysis) and `data/sjl_dep_codebook.csv`, and writes EDA to `results/eda/`. In R, restore the factors after `read.csv()` (`gender` ref Male, `race` ref NH White, `education`/`smoking_status` codes → codebook labels). Raw downloads are cached in `data/raw_sjl.rds`; delete it to re-download.
+- `scripts/data_cleaning.Rmd` is the only build. It lists every raw NHANES item in `nhanes_items`, builds each variable under its final name (sections follow `doc/method.md`), checks the result with `stopifnot`, and writes **CSV only**: `data/sjl_dep.csv` (5,064 × 36), plus EDA in `results/eda/`. Raw downloads are cached in `data/raw_sjl.csv`; the cache is re-downloaded automatically when an item is added.
+- Coding: binary variables are 0/1 (1 = yes); multi-level categorical variables are `factor()`s with readable labels (first level = reference), written as text. After `read.csv()`, re-create them with `factor(x, levels = ...)` (levels in `doc/data_description.md` §0). No `.rds` files.
 - Knitting sets the working directory to `scripts/`, so read and write data with `here::here("data", ...)`.
 - Sample: age ≥ 20 (settled: `DMDEDUC2` is asked of 20+ only), MEC-examined (`RIDSTATR == 2`), not pregnant.
 - Don't drop incomplete cases in the build. Subset and handle missing data per question; for example, `income_poverty_ratio` (`pir`) is about 10–15% missing.
-- The saved SJL datasets use readable column names (`id`, `psu`, `strata`, `weight_mec`, `education`, ...), set by one new = old map at the save step; see `doc/data_description.md` §0.
 
 ## NHANES conventions
-- Survey design: `SDMVPSU`, `SDMVSTRA`, and `WTMEC2YR` (exam weight); `psu`, `strata`, `weight_mec` in the saved SJL datasets. For analyses that use dietary or caffeine data (both 24-h recalls), use `WTDR2D`.
+- Survey design: `SDMVPSU`, `SDMVSTRA`, and `WTMEC2YR` (exam weight); **Not used in the SJL → PHQ-9 analysis and not in `sjl_dep.csv`** (group decision 2026-11-29): the estimand is the sample ATE, with no survey-weighted sensitivity check. For analyses that use dietary or caffeine data (both 24-h recalls), use `WTDR2D`.
 - Treat `bmi` and `waist` as possible **mediators**. Don't add them as confounders by default; justify the choice with a DAG.
 - The outcome is the full PHQ-9 score (`phq9_score`). No PHQ-8 / no-sleep-item variant is built or used as a sensitivity analysis (group decision 2026-11-28).
 - `SEQN` is the respondent ID used for joins (`id` in the saved SJL datasets).
