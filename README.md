@@ -2,9 +2,35 @@
 
 Group project for STAT 931 that applies causal inference methods to NHANES 2021–2023.
 
-**Causal question:** does social jetlag of at least 1 hour (a shift in sleep timing between weekdays
-and weekends) cause higher depressive symptoms, measured by the PHQ-9 score, in US adults? We estimate
-the average causal effect with propensity-score methods. See `doc/method.md` for the full plan.
+## Background and motivation
+Depression is one of the most common health conditions in the US, so finding modifiable risk factors
+matters for public health. Sleep timing is one candidate. **Social jetlag** is the mismatch between the
+body clock and social schedules: on weekdays people sleep around work or school times, and on weekends
+they sleep closer to their natural timing. We measure it as the absolute difference between weekend
+and weekday mid-sleep on the 24-hour clock.
+
+## Causal question
+What is the effect of having at least 1 hour of social jetlag on depression score among US adults
+aged 20 and over?
+- **Treatment:** social jetlag ≥ 1 h (`sjl_ge1h`).
+- **Outcome:** PHQ-9 total score (0–27, `phq9_score`); secondary: PHQ-9 ≥ 10 (`phq9_ge10`).
+- **Estimand:** average causal effect, estimated with propensity-score methods.
+
+## Study cohort
+NHANES August 2021–August 2023. Participants aged ≥ 20 who completed the mobile examination centre
+visit, were not pregnant, and have complete sleep-timing and PHQ-9 data: **n = 5,064**.
+
+## Variables included
+30 candidate covariates; a variable-selection method picks the propensity-score model later.
+- **Demographics:** age, gender, race, education, married, household size, born in US, veteran,
+  season of exam.
+- **Socioeconomic:** income-to-poverty ratio, insured, food insecure, routine place for care.
+- **Work schedule:** work status, hours worked, full time, days worked per week.
+- **Health behaviours:** smoking status, drinks per week, physical activity, sedentary minutes.
+- **Chronic conditions:** cardiovascular disease, hypertension, diabetes, cancer, COPD, arthritis,
+  asthma, thyroid, liver condition.
+
+Full plan in `doc/method.md`; variable definitions in `doc/data_description.md`.
 
 ## Getting started
 ```bash
