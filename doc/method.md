@@ -123,4 +123,103 @@ NHANES refused / don't-know codes are set to NA.
 
 ### causal inference method plan
 
+Follows `reference/causal_analysis_guide.md` (guide) and `reference/causal_analysis_template.R` (template).
+Code: `scripts/analysis.Rmd`, one section per step; outputs go to `results/analysis/`. `set.seed(931)`.
+
+**Overview**
+- **Two PS models**, both with built-in variable selection:
+  - **OAL** (outcome-adaptive lasso; main): keeps confounders and outcome predictors, drops instruments.
+  - **GBM** (boosted trees tuned for balance): picks variables, non-linear terms and interactions
+    automatically.
+  - A plain logistic model on all candidates is a benchmark only.
+- **Four PS methods**, each applied with both PS models: (A) matching, (B) stratification, (C) IPW,
+  (D) doubly robust. IPW and DR are primary; matching and stratification check that the answer does not
+  depend on how the PS is used. G-computation is an outcome-model reference.
+- Steps 1–5 build and check the PS without looking at the effect estimate. Steps 6–10 estimate the effect.
+
+**Steps**
+
+1. **Load and prepare the data**
+   - `read.csv(here::here("data", "sjl_dep.csv"))`; re-create the factors with the levels in
+     `doc/data_description.md` §0.
+   - Add `age²`, `log1p(drinks_per_week)` and `log1p(mvpa_min_per_week)` to the 30 candidates.
+
+2. **Weight for missing covariates** (guide §8.6, template §12)
+   - R = 1 if all candidates are observed (expected 4,307 of 5,064).
+   - Fit `glm(R ~ sjl_ge1h + phq9_score + fully observed covariates, binomial)`; report which predictors are
+     significant (evidence against MCAR).
+   - `w_obs = 1 / fitted(...)`. Keep the complete cases only. **`w_obs` multiplies every weight below.**
+   - Check: `stopifnot(nrow(cc) == 4307, all(is.finite(w_obs)))`.
+
+3. **Naive estimate** (guide §2)
+   - `lm(phq9_score ~ sjl_ge1h)`, with and without `w_obs`. Benchmark only (EDA: +0.65).
+
+4. **Fit the PS models** (the outcome is never a predictor)
+   - **4a. OAL** (guide §3.5, template §3b, manual `glmnet` version):
+     (i) `lm(Y ~ A + scaled X)` gives the coefficients β̃;
+     (ii) penalty factor = |β̃|^(−γ);
+     (iii) `glmnet(X, A, family = "binomial", penalty.factor, weights = w_obs)` over the Shortreed–Ertefaie
+     grid;
+     (iv) choose λ by the smallest wAMD.
+     Output: the selected covariates and the coefficient path.
+   - **4b. GBM** (guide §3.4, template §3b, `lightgbm`): `lgb.Dataset(X, label = A, weight = w_obs)`;
+     learning rate 0.01, depth 2, up to 3,000 trees; compute the IPW weights every 25 trees and keep the
+     number of trees with the smallest mean ASMD. Output: balance-path plot and variable importance.
+     (`twang::ps(..., sampw = w_obs)` is a one-call alternative.)
+   - **4c. Benchmark:** `glm(A ~ all candidates, binomial, weights = w_obs)`.
+   - Clip every PS to [0.01, 0.99].
+
+5. **Check overlap and balance** (guide §3.2, §5). Do this before reading any effect estimate.
+   - Overlap: PS histograms by group for OAL and GBM; weight summary (max, number > 10).
+   - Balance: `std.diff` ASMD on all 30 covariates (each factor level separately), raw vs weighted
+     (weights = `w_obs × IPTW`). Love plot with raw, OAL and GBM.
+   - Pass: ASMD < 0.1 on every covariate the model uses. Covariates OAL drops as instruments may stay
+     imbalanced; say so.
+   - Fail: go back to step 4 (add interactions or splines to the OAL candidates; change the GBM depth).
+     Choose by balance only.
+
+6. **Estimate the ACE with the four PS methods** (with the OAL PS, then the GBM PS)
+   - **(A) Matching** (guide §4.1): 1:1 nearest-neighbour PS matching with replacement, ATE:
+     `Matching::Match(Y, Tr = A, X = PS, M = 1, replace = TRUE, estimand = "ATE", weights = w_obs)`.
+     Check balance in the matched sample (`std.diff` with the match weights).
+   - **(B) Stratification** (guide §4.2): cut the PS into quintiles; difference in mean Y within each
+     stratum; ACE = average over strata. Check balance within strata.
+   - **(C) IPW (Hájek)**, primary (guide §4.3): w = `w_obs` × [A/PS + (1 − A)/(1 − PS)];
+     ACE = weighted mean of Y among the treated − weighted mean among the controls.
+     No separate MSM is needed: A is binary, so IPW already equals the saturated MSM E[Yᵃ] = ψ₀ + ψ₁a.
+   - **(D) Doubly robust (AIPW)**, primary (guide §4.4): fit `lm(Y ~ X)` separately in each arm (weighted by
+     `w_obs`) to get m₁(X), m₀(X); ACE = mean[(AY − (A − PS)m₁)/PS] − mean[((1 − A)Y + (A − PS)m₀)/(1 − PS)],
+     averaged with `w_obs`.
+   - Reference: g-computation `lm(Y ~ A * X)`, averaging the predicted Y(1) − Y(0) (guide §4.5).
+
+7. **Standard errors and CIs** (guide §6)
+   - Write `run_pipeline(d)` = steps 2, 4 and 6 on a data set; it returns every estimate.
+   - OAL: bootstrap B = 1,000, calling `run_pipeline()` on each resample (re-selecting the variables each
+     time); percentile 95% CI.
+   - GBM: bootstrap B = 200, re-tuning the number of trees each time (slow).
+   - Matching: also the Abadie–Imbens SE from `Match()`. DR: also the influence-function SE.
+
+8. **Secondary outcome `phq9_ge10`** (guide §8.2)
+   - Same PS and weights. Marginal risks p̂₁, p̂₀ from IPW and DR (logistic outcome models) → RD = p̂₁ − p̂₀,
+     RR = p̂₁/p̂₀. Bootstrap CIs as in step 7.
+
+9. **Sensitivity analyses** (guide §8.1, §8.11)
+   - Weights truncated at the 1st/99th percentiles (also inside the bootstrap).
+   - PS trimmed to [0.1, 0.9]. The estimand becomes the overlap population; label it.
+   - Complete cases without `w_obs`.
+   - E-value for the estimate and the CI limit: RR ≈ exp(0.91 × ACE / SD(Y)) for PHQ-9; the RR directly for
+     `phq9_ge10`.
+
+10. **Report tables and figures** (`results/analysis/`)
+    - Tables: covariates selected by OAL (and GBM importance); balance (raw / OAL / GBM / matched);
+      effect estimates (rows = naive + four methods + g-computation; columns = OAL, GBM; each ACE with SE
+      and 95% CI); secondary RD/RR; sensitivity analyses.
+    - Figures: PS overlap, love plot, GBM balance path, forest plot of all estimates.
+    - Limitations: cross-sectional data (depression may itself shift sleep timing); behaviours and chronic
+      conditions in the pool may be mediators; no antidepressant data; weekdays vs weekends rather than
+      workdays vs free days; sample ATE only (no survey design).
+
+**Packages to install:** `lightgbm` (GBM); optionally `oalasso`, to check that the manual OAL matches the
+package when all weights equal 1.
+
 

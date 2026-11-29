@@ -16,9 +16,15 @@ methods on NHANES 2021–2023. The full plan is in `doc/method.md`.
   employed than those without it. Before any adjustment, their PHQ-9 is about 0.65 points higher.
   Because age and employment differ so much, this raw gap is not yet a causal answer.
 
+- Wrote the step-by-step analysis plan (`doc/method.md`, "causal inference method plan"). Two
+  propensity-score models pick the variables themselves: outcome-adaptive lasso (main) and boosted trees
+  (GBM). Each is used with four methods: matching, stratification, inverse probability weighting and a
+  doubly robust estimator.
+
 ## Next
-- Run the variable selection and fit the propensity-score model.
-- Check that the two groups overlap and are balanced after adjustment.
-- Estimate the effect with at least two propensity-score methods, with standard errors.
-- Handle the missing income values (about 12%).
-- Write the report.
+1. Write `scripts/analysis.Rmd` following the plan, steps 1–10.
+2. Weight the complete cases for the missing income values (about 12%).
+3. Fit the propensity-score models (OAL, GBM, plain logistic) and check overlap and balance.
+4. Estimate the effect with the four methods and bootstrap standard errors.
+5. Run the secondary outcome (PHQ-9 ≥ 10) and the sensitivity analyses.
+6. Write the report.
