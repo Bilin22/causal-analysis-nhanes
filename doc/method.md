@@ -70,7 +70,7 @@ The candidate set is intentionally broad: it contains likely confounders, variab
 - `smoking_status`: categorical, 3 levels. Never (ref), Former, Current
 - `drinks_per_week`: continuous, right-skewed. 0 and up, drinks per week
 - `mvpa_min_per_week`: continuous, right-skewed. 0 and up, minutes per week
-- `sedentary_min`: continuous. 0–1,440 minutes per day
+- `sedentary_min`: continuous. 0–1,380 minutes per day
 
 **Chronic conditions** (all binary: 0 = no (ref), 1 = yes)
 - `cardiovascular_disease`
@@ -102,7 +102,7 @@ NHANES refused / don't-know codes are set to NA.
 **Treatment A = `sjl_ge1h`** (social jetlag ≥ 1 h), from `SLQ_L`.
 - Mid-sleep = (sleep time + sleep hours / 2) mod 24, for weekdays (SLQ300, SLD012) and weekends (SLQ320, SLD013).
 - `sjl_hours` = |weekend mid-sleep − weekday mid-sleep| on the 24-h clock (Wittmann et al. 2006). Example: 23:00 + 7 h vs 01:00 + 9 h → 02:30 vs 05:30 → 3 h.
-- `sjl_ge1h` = 1 if `sjl_hours` ≥ 1 h (Roenneberg et al. 2012). 39.7% treated; mean SJL 1.0 h.
+- `sjl_ge1h` = 1 if `sjl_hours` ≥ 1 h (Roenneberg et al. 2012). 39.7% treated; mean SJL 0.92 h (median 0.5 h).
 - Caveats: NHANES asks weekdays vs weekends (not workdays vs free days); "time you go to sleep" rather than sleep onset; weekend catch-up sleep is not corrected (Jankowski 2017 sleep-corrected SJL = possible sensitivity check).
 
 **Outcome Y = `phq9_score`** (0–27), sum of DPQ010–DPQ090, NA if any item missing (Kroenke et al. 2001). Secondary: `phq9_ge10` = 1 if PHQ-9 ≥ 10 (12.2%).
