@@ -51,7 +51,7 @@ The data are public NHANES files downloaded with `nhanesA`, and they are **not t
 
 ## Git workflow
 1. Run `git pull` on `main` before starting work.
-2. Create a short feature branch, e.g. `git checkout -b feat/ps-matching`.
+2. Work directly on `main`. Use a short feature branch and a pull request only when one is asked for (e.g. for a change that needs review first).
 3. Commit small, focused changes. Start each message with a type prefix:
    - `feat:` new analysis, script, or feature
    - `fix:` bug fix
@@ -60,16 +60,15 @@ The data are public NHANES files downloaded with `nhanesA`, and they are **not t
    - `refactor:` code restructuring without changing results
 
    Example: `feat: add IPW estimate of PA effect on log CRP`
-4. Push the branch and open a pull request into `main`; merge after a teammate reviews it.
+4. Push to `main` right after committing, so teammates pull the latest version.
 5. Never commit data (`*.rds`, `*.csv`, `*.xpt`) or knitted outputs from `scripts/` (`.html`, `.pdf`). `.gitignore` covers these, but check `git status` before committing.
 6. Keep the code runnable top to bottom from a fresh clone.
 
 ```bash
 git checkout main && git pull
-git checkout -b feat/my-change
 # ...edit, then:
 git add <files> && git commit -m "feat: describe the change"
-git push -u origin feat/my-change   # then open a PR on GitHub
+git push origin main
 ```
 
 ## Structure
