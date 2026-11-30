@@ -43,6 +43,6 @@ reference/  course PS guide + R template (links to notes/ inside point to files 
 - State the identification assumptions explicitly (SITA, positivity, consistency, SUTVA) and argue SITA from subject-matter knowledge. Consider a sensitivity analysis.
 
 ## Collaboration
-- `git pull` before starting work. Use short feature branches and open PRs into `main`.
+- `git pull` before starting work. Commit and push directly to `main`; use a feature branch / PR only when asked.
 - Never commit data (`*.rds`, `*.csv`, `*.xpt`) or knitted outputs from `scripts/`.
 - Keep code runnable top to bottom from a fresh clone.
