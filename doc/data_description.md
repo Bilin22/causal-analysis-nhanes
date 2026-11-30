@@ -8,9 +8,9 @@ guidelines.
 
 The processed dataset for our question (social jetlag → PHQ-9 score) merges 14 NHANES 2021–2023 files
 (DEMO, SLQ, DPQ, OCQ, HIQ, FSQ, HUQ, SMQ, ALQ, PAQ, MCQ, DIQ, BPQ, BPXO) into a single table of 5,064
-adults aged 20–80 (80 = 80+), with 36 columns: the participant id, the treatment, two outcomes and
+adults aged 20–80 (80 = 80+), with 35 columns: the participant id, the treatment (binary and in hours), the outcome,
 30 candidate covariates (demographics, socioeconomic status, work schedule, health behaviours and
-chronic conditions). The
+chronic conditions) and average sleep hours. The
 dataset keeps the real CDC respondent identifiers (SEQN, saved as `id`).
 
 Missing data: `income_poverty_ratio` 11.8%, `food_insecure` 6.3%, all other columns ≤ 1%
@@ -28,7 +28,7 @@ for variables we considered for other questions (diet, liver, labs) and that are
 Aug 2021–Aug 2023 cycle (suffix `_L`), pulled with `nhanesA::nhanes(<file>, translated = FALSE)` and
 joined on `SEQN`.
 
-### 0. SJL → depression dataset (`data/sjl_dep.csv`, 5,064 × 36)
+### 0. SJL → depression dataset (`data/sjl_dep.csv`, 5,064 × 35)
 
 Files (14): DEMO_L, SLQ_L, DPQ_L, OCQ_L, HIQ_L, FSQ_L, HUQ_L, SMQ_L, ALQ_L, PAQ_L, MCQ_L, DIQ_L,
 BPQ_L, BPXO_L. The single output is `data/sjl_dep.csv`; the raw downloads are cached in
@@ -66,9 +66,8 @@ factors, median [min–max] for numeric columns. Codes were checked in the CDC 2
 | **Treatment** | | | | | |
 | `sjl_ge1h` | social jetlag ≥ 1 h (**treatment A**) | binary | `sjl_hours` ≥ 1 (Roenneberg et al. 2012) | 39.7% | 0 |
 | `sjl_hours` | social jetlag: \|weekend mid-sleep − weekday mid-sleep\| on the 24-h clock (Wittmann et al. 2006) | hours, 0–12 | SLQ_L: mid-sleep = (bedtime + sleep hours / 2) mod 24, weekdays `SLQ300` + `SLD012`, weekends `SLQ320` + `SLD013`; circular difference. Clock times "77777"/"99999"/blank → NA | 0.5 [0–12], mean 0.92 | 0 |
-| **Outcomes** | | | | | |
+| **Outcome** | | | | | |
 | `phq9_score` | PHQ-9 total (**main outcome Y**) | 0–27 | DPQ_L: sum of `DPQ010`–`DPQ090` (each 0–3; 7/9 → NA); NA if any item missing | 2 [0–26], mean 3.96 | 0 |
-| `phq9_ge10` | clinically relevant depression (secondary) | binary | `phq9_score` ≥ 10 | 12.2% | 0 |
 | **Demographics** | | | | | |
 | `age` | age at screening | years, 20–80 (80 = 80+) | DEMO_L `RIDAGEYR` | 58 [20–80] | 0 |
 | `gender` | sex | factor, 2 levels | `RIAGENDR` 1 Male, 2 Female | Male 2,308; Female 2,756 | 0 |

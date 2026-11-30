@@ -139,8 +139,7 @@ dpq_items <- nhanes_items$DPQ_L
 d <- d |>
   mutate(
     across(all_of(dpq_items), \(x) drop_codes(x, c(7, 9))),
-    phq9_score = rowSums(across(all_of(dpq_items))),     # 0-27
-    phq9_ge10  = as.integer(phq9_score >= 10)            # secondary: clinically relevant
+    phq9_score = rowSums(across(all_of(dpq_items)))      # 0-27
   )
 summary(d$phq9_score)
 ```
@@ -304,17 +303,18 @@ covs <- c(demographics, socioeconomic, work, behaviours, conditions)      # 30 c
 sjl_dep <- d |>
   filter(in_sample) |>
   select(id = SEQN,
-         sjl_ge1h, sjl_hours, phq9_score, phq9_ge10,
+         sjl_ge1h, sjl_hours, phq9_score,
          all_of(covs), sleep_hours_avg)
 
 ## Checks: fail loudly if a recode went wrong
-binary_cols <- c("sjl_ge1h", "phq9_ge10", "married", "born_us", "veteran", "insured",
+binary_cols <- c("sjl_ge1h", "married", "born_us", "veteran", "insured",
                  "food_insecure", "routine_care", "full_time", conditions)
 factor_cols <- c("gender", "race", "education", "season", "work_status", "smoking_status")
 in_range <- function(x, lo, hi) all(is.na(x) | (x >= lo & x <= hi))
 
 stopifnot(
   nrow(sjl_dep) == 5064,
+  ncol(sjl_dep) == 35,
   length(covs) == 30,
   all(sapply(sjl_dep[binary_cols], \(x) all(x %in% c(0, 1, NA)))),
   all(sapply(sjl_dep[factor_cols], is.factor)),
@@ -348,7 +348,7 @@ write.csv(data.frame(variable = names(miss), pct_missing = miss),
 
 ```{r eda-table1}
 t1 <- CreateTableOne(vars = c(covs, "sleep_hours_avg"), strata = "sjl_ge1h", data = sjl_dep,
-                     factorVars = setdiff(binary_cols, c("sjl_ge1h", "phq9_ge10")), test = FALSE)
+                     factorVars = setdiff(binary_cols, "sjl_ge1h"), test = FALSE)
 print(t1, smd = TRUE)          # unadjusted SMD: which covariates are imbalanced
 write.csv(print(t1, smd = TRUE, printToggle = FALSE), file.path(res_dir, "table1.csv"))
 ```
