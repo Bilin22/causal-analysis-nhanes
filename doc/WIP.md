@@ -27,13 +27,20 @@ US adults? Data: NHANES 2021–2023. The full plan is in `doc/method.md`.
     selection path plot `results/analysis/oal_path.png`.
   - PS overlap check (plan step 4): `results/analysis/ps_overlap.png`.
   - Stabilized IPW weights, boxplot, extreme weights, balance before/after and love plot (plan
-    steps 5–6): `weights_box.png`, `balance_ipw.csv`, `love_plot.png` in `results/analysis/`.
+    steps 5–6): `weights_box.png`, `balance_ipw.csv`, `love_plot_cobalt.png` (`cobalt::love.plot`, same ASMD as `std.diff`) in `results/analysis/`.
+  - IPW estimate of the ACE (plan step 7): weighted MSM `phq9_score ~ sjl_ge1h` with
+    `survey::svyglm` and the capped stabilized weights (chunk `ipw`).
+  - Matching (plan step 7): 1:1 nearest neighbour on logit(PS), with replacement, caliper 0.2 SD,
+    bias-adjusted, `Matching::Match()` with Abadie–Imbens SE.
+  - Stratification (plan step 7): PS quintiles, size-weighted average of the within-stratum
+    differences, boxplot of the PS by group within each stratum (chunks `strata`, `strata-box`,
+    `strat-est`): `results/analysis/ps_strata_box.png`.
 
 ## 2. TODOs
 
 1. Finish `scripts/analysis.Rmd` (steps 0–6 are done; steps 7–9 remain).
-2. Estimate the effect with weighting, doubly robust, matching and stratification. Get standard
-   errors from 500 bootstrap samples.
+2. Estimate the effect with the doubly robust estimator (IPW, matching and stratification done).
+   Get standard errors from 500 bootstrap samples for IPW, AIPW and stratification.
 3. Run TMLE and make a forest plot of all the estimates.
 4. Write the report.
 
@@ -90,11 +97,31 @@ All numbers are from the 4,307 complete cases.
   retirees who still have social jetlag are rare.
 - Largest weight among the untreated: 6.3.
 
-**Balance after IPW** (`balance_ipw.csv`, `love_plot.png`)
+**Balance after IPW** (`balance_ipw.csv`, `love_plot_cobalt.png`)
 - Before weighting: 26 of 46 terms have ASMD ≥ 0.1 and 14 have ≥ 0.2 (worst: retired 1.56).
 - After weighting: **all 46 terms are below 0.1**; the largest is 0.084.
 - The two least balanced after weighting are hours worked (0.084) and cancer (0.082), both dropped
   by OAL. They are still below 0.1, so the PS model does not need changing.
+
+**IPW estimate of the ACE** (`scripts/analysis.Rmd`, chunk `ipw`, printed in the knit only)
+- ACE = **0.18 PHQ-9 points** (svyglm SE 0.19, p = 0.33). Adjusted, so causal under the plan's
+  assumptions.
+- Much smaller than the raw gap of 0.70: once the groups are balanced (mostly age and work), most of
+  the gap goes away.
+- The svyglm SE treats the weights as fixed. The bootstrap SE (to do) is the one to report.
+
+**Matching estimate** (`scripts/analysis.Rmd`, printed in the knit only)
+- ACE = **0.19** (Abadie–Imbens SE 0.22). Close to IPW.
+
+**Stratification estimate** (chunks `strata-box`, `strat-est`; `ps_strata_box.png`)
+- Quintiles have 862 people each. Every stratum has both groups, but the lowest one is lopsided:
+  Q1 has 52 treated vs 810 controls, Q5 has 605 vs 257.
+- Within-stratum effects: Q1 0.68, Q2 −0.19, Q3 0.67, Q4 −0.07, Q5 0.40.
+- ACE = **0.30** (bootstrap SE to do). A bit larger than IPW and matching.
+- PS within strata (`ps_strata_box.png`): treated and untreated boxes sit at nearly the same height
+  in every stratum, but the treated are a little higher in each, most in Q2 (widest stratum,
+  PS 0.10–0.34). With only 5 strata some confounding stays inside each stratum, which may explain
+  the larger estimate.
 
 **Missing data**
 - Only a few variables have missing values: income-to-poverty ratio (12%), food insecurity (6%), and

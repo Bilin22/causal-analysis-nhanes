@@ -36,8 +36,6 @@ w_cap    <- 10               # cap for stabilized IPW weights
 asmd_ok  <- 0.1              # ASMD < 0.1 good
 # asmd_max <- 0.2              # ASMD < 0.2 acceptable
 
-sjl  <- "sjl_ge1h"           # treatment A: social jetlag >= 1 h
-phq9 <- "phq9_score"         # outcome Y: PHQ-9 total (0-27)
 
 ## 30 candidate covariates
 X_vars <- c(
@@ -120,9 +118,9 @@ $\gamma = 2(3 - \delta)$), picks the fit with the smallest wAMD and clips the PS
 penalties; it is never a predictor in the PS model.
 
 ```{r oal}
-ps_formula <- reformulate(X_vars, response = sjl)
+ps_formula <- reformulate(X_vars, response = "sjl_ge1h")
 
-fit_oal <- oal(ps_formula, data = ds, outcome = reformulate(phq9))
+fit_oal <- oal(ps_formula, data = ds, outcome = ~ phq9_score)
 ps      <- fit_oal$ps
 
 fit_oal                          # selected (delta, gamma), retained / excluded covariates
@@ -199,8 +197,8 @@ bal <- data.frame(raw = unlist(lapply(X, std.diff, ds$sjl_ge1h, rep(1, n))),
                   ipw = unlist(lapply(X, std.diff, ds$sjl_ge1h, sw)))
 round(bal[order(-bal$raw), ], 3)
 
-# number of terms above each threshold, and the largest ASMD
-rbind(ge_0.1 = colSums(bal >= asmd_ok), ge_0.2 = colSums(bal >= asmd_max), max = round(apply(bal, 2, max), 3))
+# number of terms with ASMD >= 0.1, and the largest ASMD
+rbind(ge_0.1 = colSums(bal >= asmd_ok), max = round(apply(bal, 2, max), 3))
 
 write.csv(round(bal, 4), file.path(out_dir, "balance_ipw.csv"))
 ```
@@ -225,21 +223,84 @@ ggsave(file.path(out_dir, "love_plot_cobalt.png"), lp, width = 7, height = 8.5, 
 ```
 
 
-
-
 ### Estimate ACE
 - inference (bootstrap)
+```{r}
+
+```
+
 
 #### IPW
 
+Weighted MSM `Y ~ A` with the capped stabilized weights `sw` (guide §8.1). The coefficient on
+`sjl_ge1h` is the IPW estimate of the ACE. The `svyglm` SE treats the weights as fixed and ignores
+the PS (OAL) estimation, so the bootstrap SE is the one to report.
+
+```{r ipw}
+ds$sw     <- sw
+design.ps <- svydesign(ids = ~1, weights = ~sw, data = ds)
+msm_ipw   <- svyglm(phq9_score ~ sjl_ge1h, design = design.ps)
+summary(msm_ipw)
+
+ace_ipw    <- unname(coef(msm_ipw)["sjl_ge1h"])
+ipw_svy_se <- summary(msm_ipw)$coef["sjl_ge1h", "Std. Error"]
+c(ACE = ace_ipw, svy_SE = ipw_svy_se)
+```
 
 #### Matching
+- 1-1 NN matching on the logit(ps) with replacement,
+bias-adjusted, with caliper = 0.2 SD of logit(ps)
+
+```{r}
+rr <- Match(Y=ds$phq9_score, Tr=ds$sjl_ge1h, X=qlogis(ps), M=1, 
+            replace=TRUE, estimand="ATE",caliper = 0.2, BiasAdjust = TRUE)
+
+summary(rr)
+```
+
+#### Stratification (PS quintile)
+
+Cut the OAL PS at its quintiles. Within each stratum the difference in mean PHQ-9
+estimates the effect; the ACE is the size-weighted average
+$\hat\tau_{strat} = \sum_k (n_k/n)(\bar Y_{1k} - \bar Y_{0k})$. SE from the bootstrap.
+
+```{r strata}
+strata <- cut(ps, breaks = quantile(ps, probs = seq(0, 1, 0.2)),
+              labels = paste0("Q", 1:5), include.lowest = TRUE)
+table(strata, ds$sjl_ge1h)
+```
+
+PS of the treated and untreated side by side in each stratum: within a stratum the two boxes should
+sit at about the same height.
+
+```{r strata-box, fig.width=7, fig.height=4.5}
+boxplot(ps ~ ds$sjl_ge1h + strata, col = c("salmon", "lightblue"),
+        at = rep(0:4 * 3, each = 2) + 1:2, xaxt = "n",     # pairs per stratum, gap between strata
+        xlab = "PS stratum (quintile)", ylab = "estimated propensity score (OAL)",
+        main = "Propensity score within each stratum")
+axis(1, at = 0:4 * 3 + 1.5, labels = levels(strata))
+legend("topleft", fill = c("salmon", "lightblue"), bty = "n",
+       legend = c("Untreated (SJL < 1 h)", "Treated (SJL >= 1 h)"))
+dev.copy(png, file.path(out_dir, "ps_strata_box.png"), width = 7, height = 4.5, units = "in", res = 300)
+dev.off()
+```
+
+```{r strat-est}
+strat_est <- sapply(levels(strata), function(s)
+  coef(lm(phq9_score ~ sjl_ge1h, data = ds[strata == s, ]))["sjl_ge1h"])
+names(strat_est) <- levels(strata)
+round(strat_est, 3)                          # stratum-specific effects
+
+ace_strat <- sum(strat_est * table(strata)) / n
+ace_strat
+```
+
+
+
 
 
 #### Doubly Robust Estimation
 
-
-#### Stratification (PS quintile)
 
 
 #### Super Learner + Targeted MLE
