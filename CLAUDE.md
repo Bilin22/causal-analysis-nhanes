@@ -72,15 +72,18 @@ reference/  course PS guide + R template (links to notes/ inside point to files 
   `num.threads` (a wrapper such as `SL.ranger.mt`). Don't bootstrap TMLE; use its influence-function SE.
 - Keep the SL library small, with default tuning (e.g. `SL.mean`, `SL.glm`, `SL.glmnet`, `SL.ranger`).
   No tuning grids, BART or extra learners unless asked.
-- Parallel computing is only for the B = 500 bootstrap loop, and only when it's needed:
-  first time about 10 replicates with `system.time()` and extrapolate. If the full run would take
-  more than about 10 minutes, parallelize; otherwise keep it serial.
-- To parallelize, use `future.apply::future_lapply()` with
-  `plan(multisession, workers = parallelly::availableCores() - 1)` and `future.seed = TRUE`,
-  keeping `set.seed(931)`. Call `plan(sequential)` afterwards. Don't use `foreach`/`doParallel`,
-  `mcSuperLearner()` or `parallel = "multicore"` (forking doesn't work on Windows).
-- Save the bootstrap estimates to `results/analysis/boot_estimates.csv`. A later knit reads that file instead of re-running, unless I ask for a rerun or the pipeline has changed.
+- Bootstrap: draw all B index vectors upfront with `set.seed(931)`, then run the replicates with
+  `parallel::parLapply()` on a PSOCK cluster (`makeCluster(detectCores() - 2)`), and call
+  `stopCluster()` afterwards. Results are then identical to a serial run. Don't use forking
+  (`mclapply()`, `mcSuperLearner()`, `parallel = "multicore"`), which doesn't work on Windows.
+- Save the bootstrap estimates to `results/analysis/boot_estimates.csv`. A later knit reads that file
+  instead of re-running, unless `boot_rerun <- TRUE` (set it when I ask for a rerun or the pipeline
+  has changed).
 - Note the run time and core count in `doc/WIP.md` under Findings.
+
+
+## Correctness
+Before finalizing any table in a report, check every number against the corresponding result file and flag any mismatch.
 
 
 ## Collaboration

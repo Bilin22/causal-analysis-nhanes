@@ -220,7 +220,9 @@ References: **guide** = `reference/causal_analysis_guide.md` (built from the PS 
 8. **Inference.**
    - Bootstrap with B = 500, refitting the whole pipeline in every replicate: OAL selection, clipping,
      stabilized weights with the cap at 10, then IPW, AIPW and stratification. SE = SD of the replicates;
-     95% CI = estimate ± 1.96 SE, with the percentile CI as a check (A4Q3; guide §6.1).
+     95% CI = estimate ± 1.96 SE, with the percentile CI as a check (A4Q3; guide §6.1). The resample
+     indices are drawn upfront with the seed, and the replicates run in parallel with `parLapply()`,
+     so the results match a serial run.
    - Matching: Abadie–Imbens SE. TMLE: influence-function SE.
    - Forest plot of naive, IPW, AIPW, matching, stratification and TMLE, each with its 95% CI.
 

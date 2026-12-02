@@ -22,6 +22,7 @@ library(SuperLearner)
 library(tmle)
 library(ranger)
 library(cobalt)        # love plot
+library(parallel)      # parLapply for the bootstrap
 ```
 
 ```{r config}
@@ -31,6 +32,7 @@ out_dir  <- here("results", "analysis")
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
 B        <- 500              # bootstrap replicates (whole pipeline refit each time)
+boot_rerun <- FALSE          # TRUE reruns the bootstrap even if boot_estimates.csv exists
 ps_clip  <- c(0.01, 0.99)    # PS clipped to this range
 w_cap    <- 10               # cap for stabilized IPW weights
 asmd_ok  <- 0.1              # ASMD < 0.1 good
@@ -224,10 +226,7 @@ ggsave(file.path(out_dir, "love_plot_cobalt.png"), lp, width = 7, height = 8.5, 
 
 
 ### Estimate ACE
-- inference (bootstrap)
-```{r}
-
-```
+- inference (bootstrap): see "Bootstrap SEs" after TMLE, once all estimators are defined
 
 
 #### IPW
@@ -432,4 +431,103 @@ c(ACE = ace_tmle, IF_SE = tmle_if_se, CI = est$CI, p = est$pvalue)
 
 
 
-- forest plots of ACEs
+### Bootstrap SEs
+
+B = 500 resamples, refitting the whole pipeline in each one (guide §6.1): OAL selection and PS,
+capped stabilized weights, then IPW, stratification and AIPW. Matching keeps its Abadie–Imbens SE
+and TMLE its influence-function SE.
+
+```{r boot-fun}
+# whole pipeline on a data set d: OAL PS -> capped stabilized weights -> IPW, stratification, AIPW
+est_fun <- function(d) {
+  a  <- d$sjl_ge1h
+  y  <- d$phq9_score
+  f  <- oal(ps_formula, data = d, outcome = ~ phq9_score)
+  ps <- f$ps
+  # IPW: weighted mean difference (same as the svyglm coefficient)
+  sw  <- pmin(ifelse(a == 1, mean(a) / ps, (1 - mean(a)) / (1 - ps)), w_cap)
+  ipw <- weighted.mean(y[a == 1], sw[a == 1]) - weighted.mean(y[a == 0], sw[a == 0])
+  # stratification: PS quintiles, size-weighted within-stratum differences
+  st    <- cut(ps, breaks = quantile(ps, probs = seq(0, 1, 0.2)), include.lowest = TRUE)
+  strat <- sum(sapply(levels(st), function(s) {
+    k <- st == s
+    mean(k) * (mean(y[k & a == 1]) - mean(y[k & a == 0]))
+  }))
+  # AIPW: linear outcome model in each arm on the OAL-selected terms
+  xm <- model.matrix(reformulate(X_vars), data = d)[, -1]
+  dd <- data.frame(phq9_score = y, xm[, f$selected$term[f$selected$selected]])
+  m1 <- predict(lm(phq9_score ~ ., data = dd[a == 1, ]), dd)
+  m0 <- predict(lm(phq9_score ~ ., data = dd[a == 0, ]), dd)
+  aipw <- mean((a * y - (a - ps) * m1) / ps) - mean(((1 - a) * y + (a - ps) * m0) / (1 - ps))
+  c(IPW = ipw, Stratification = strat, AIPW = aipw)
+}
+rbind(est_fun = est_fun(ds), chunks = c(ace_ipw, ace_strat, ace_dr))   # must agree
+```
+
+The resample indices are drawn upfront with the seed, so the replicates can run in parallel
+(PSOCK cluster, works on Windows) and give the same results as a serial run. The run is saved to
+`boot_estimates.csv` and a later knit reads it. Set `boot_rerun <- TRUE` to rerun (e.g. after a
+pipeline change).
+
+```{r boot}
+boot_file <- file.path(out_dir, "boot_estimates.csv")
+if (file.exists(boot_file) && !boot_rerun) {
+  boot <- read.csv(boot_file)
+} else {
+  set.seed(931)
+  idx <- replicate(B, sample(n, replace = TRUE), simplify = FALSE)   # all resamples drawn upfront
+
+  cl <- makeCluster(detectCores() - 2)
+  invisible(clusterEvalQ(cl, library(oalasso)))
+  clusterExport(cl, c("ds", "est_fun", "ps_formula", "X_vars", "w_cap"))
+  t_boot <- system.time(boot <- parLapply(cl, idx, function(i) est_fun(ds[i, ])))
+  stopCluster(cl)
+
+  boot <- as.data.frame(do.call(rbind, boot))
+  print(t_boot)
+  write.csv(boot, boot_file, row.names = FALSE)
+}
+dim(boot)
+```
+
+```{r boot-check}
+boot_se <- sapply(boot, sd)
+boot_se
+round(t(sapply(boot, quantile, c(0.025, 0.975))), 3)   # percentile CI, a check on ACE ± 1.96 SE
+```
+
+### ACE estimates
+
+```{r ace-table}
+fit_naive <- lm(phq9_score ~ sjl_ge1h, data = ds)
+
+ace_tab <- data.frame(
+  method  = c("Naive", "IPW", "Matching", "Stratification", "AIPW", "TMLE"),
+  ACE     = c(coef(fit_naive)["sjl_ge1h"], ace_ipw, as.numeric(rr$est), ace_strat, ace_dr, ace_tmle),
+  SE      = c(summary(fit_naive)$coef["sjl_ge1h", "Std. Error"], boot_se["IPW"], rr$se,
+              boot_se["Stratification"], boot_se["AIPW"], tmle_if_se),
+  SE_type = c("OLS", "bootstrap", "Abadie-Imbens", "bootstrap", "bootstrap", "influence function")
+)
+ace_tab$CI_low  <- ace_tab$ACE - 1.96 * ace_tab$SE
+ace_tab$CI_high <- ace_tab$ACE + 1.96 * ace_tab$SE
+ace_tab$p       <- 2 * pnorm(-abs(ace_tab$ACE / ace_tab$SE))
+print(ace_tab, digits = 3)
+
+write.csv(ace_tab, file.path(out_dir, "ace_estimates.csv"), row.names = FALSE)
+```
+
+- forest plot of ACEs
+
+```{r forest, fig.width=7, fig.height=4}
+fp <- ggplot(ace_tab, aes(x = ACE, y = factor(method, levels = rev(method)),   # first method on top
+                          colour = method == "Naive")) +
+  geom_vline(xintercept = 0, linetype = 2, colour = "grey40") +
+  geom_pointrange(aes(xmin = CI_low, xmax = CI_high)) +
+  scale_colour_manual(values = c("TRUE" = "grey50", "FALSE" = "#3D5A80"), guide = "none") +
+  labs(x = "ACE: difference in PHQ-9 score (95% CI)", y = NULL,
+       title = "Effect of social jetlag >= 1 h on PHQ-9") +
+  theme_minimal()
+
+fp
+ggsave(file.path(out_dir, "forest_ace.png"), fp, width = 7, height = 4, dpi = 300, bg = "white")
+```

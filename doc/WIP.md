@@ -43,19 +43,45 @@ US adults? Data: NHANES 2021–2023. The full plan is in `doc/method.md`.
     columns). ranger runs multi-threaded (`SL.ranger.mt`). Chunks `sl-lib`, `tmle-crossfit`,
     `tmle`, `tmle-sl`, `tmle-ps`, `tmle-ace`.
 
+  - Bootstrap (plan step 8): `est_fun()` reruns the whole pipeline (OAL, capped stabilized weights,
+    IPW, stratification, AIPW) on each of B = 500 resamples. The indices are drawn upfront with the
+    seed, then `parLapply()` runs them on a PSOCK cluster with `detectCores() - 2` workers. Saved to
+    `results/analysis/boot_estimates.csv`. A later knit reads that file, and `boot_rerun <- TRUE`
+    reruns it.
+  - ACE table and forest plot (`ggplot2`, chunks `ace-table`, `forest`): `results/analysis/ace_estimates.csv`,
+    `results/analysis/forest_ace.png`.
+
 ## 2. TODOs
 
-1. Finish `scripts/analysis.Rmd` (step 7 is done, steps 8–9 remain).
-2. Get standard errors from 500 bootstrap samples for IPW, AIPW and stratification, refitting OAL
-   in every replicate.
-3. Make a forest plot of all the estimates.
-4. Write the report.
+1. Finish `scripts/analysis.Rmd`: the step 9 report tables (Table 1, matched and per-stratum
+   balance) are not built yet.
+2. Write the report.
 
 ## 3. Findings
 
 The EDA parts below are unadjusted (raw) comparisons, **not** causal answers. The IPW, matching,
-stratification and AIPW estimates are adjusted, so they are causal under the plan's assumptions,
-but their bootstrap SEs are still to do. All numbers are from the 4,307 complete cases.
+stratification, AIPW and TMLE estimates are adjusted, so they are causal under the plan's
+assumptions. All numbers are from the 4,307 complete cases.
+
+**Main result** (`ace_estimates.csv`, `forest_ace.png`)
+
+| method | ACE | SE | 95% CI | SE type |
+|---|---|---|---|---|
+| Naive | 0.70 | 0.14 | 0.42 to 0.98 | OLS |
+| IPW | 0.18 | 0.17 | −0.15 to 0.51 | bootstrap |
+| Matching | 0.19 | 0.22 | −0.25 to 0.62 | Abadie–Imbens |
+| Stratification | 0.30 | 0.17 | −0.03 to 0.62 | bootstrap |
+| AIPW | 0.15 | 0.17 | −0.19 to 0.49 | bootstrap |
+| TMLE | 0.10 | 0.15 | −0.19 to 0.40 | influence function |
+
+- After adjustment, social jetlag ≥ 1 h raises PHQ-9 by about 0.1–0.3 points, and no 95% CI
+  excludes 0. Most of the raw 0.70 gap comes from confounding, mainly age and work.
+- Even the upper CI limits (0.4–0.6 points) are small on a 0–27 scale.
+- Bootstrap percentile CIs agree with estimate ± 1.96 SE: IPW −0.12 to 0.54, stratification
+  −0.06 to 0.57, AIPW −0.14 to 0.53.
+- Bootstrap run time: 67 s for B = 500 on 8 workers (10 cores), down from 187 s serially. The
+  parallel run gives exactly the same estimates as the serial one. Each replicate is about 0.4 s,
+  85% of it OAL's glmnet grid, and the speed-up levels off past 4 workers.
 
 **Who has social jetlag**
 - 1,730 people (40%) have social jetlag ≥ 1 h; 2,577 (60%) do not.
@@ -116,7 +142,7 @@ but their bootstrap SEs are still to do. All numbers are from the 4,307 complete
   assumptions.
 - Much smaller than the raw gap of 0.70: once the groups are balanced (mostly age and work), most of
   the gap goes away.
-- The svyglm SE treats the weights as fixed. The bootstrap SE (to do) is the one to report.
+- The svyglm SE treats the weights as fixed. The bootstrap SE (0.17, see below) is the one to report.
 
 **Matching estimate** (`scripts/analysis.Rmd`, printed in the knit only)
 - ACE = **0.19** (Abadie–Imbens SE 0.22). Close to IPW.
@@ -125,14 +151,14 @@ but their bootstrap SEs are still to do. All numbers are from the 4,307 complete
 - Quintiles have 862 people each. Every stratum has both groups, but the lowest one is lopsided:
   Q1 has 52 treated vs 810 controls, Q5 has 605 vs 257.
 - Within-stratum effects: Q1 0.68, Q2 −0.19, Q3 0.67, Q4 −0.07, Q5 0.40.
-- ACE = **0.30** (bootstrap SE to do). A bit larger than IPW and matching.
+- ACE = **0.30** (bootstrap SE 0.17). A bit larger than IPW and matching.
 - PS within strata (`ps_strata_box.png`): treated and untreated boxes sit at nearly the same height
   in every stratum, but the treated are a little higher in each, most in Q2 (widest stratum,
   PS 0.10–0.34). With only 5 strata some confounding stays inside each stratum, which may explain
   the larger estimate.
 
 **Doubly robust (AIPW) estimate** (chunk `dr-est`, printed in the knit only)
-- ACE = **0.15** (influence-function SE 0.17). The bootstrap SE (to do) is the one to report.
+- ACE = **0.15** (influence-function SE 0.17, bootstrap SE 0.17, so the two agree).
 - In line with IPW (0.18) and matching (0.19). The outcome models alone give a similar 0.16
   (mean of m₁ − m₀), so the PS and outcome models agree.
 
