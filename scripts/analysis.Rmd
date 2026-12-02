@@ -523,6 +523,7 @@ fp <- ggplot(ace_tab, aes(x = ACE, y = factor(method, levels = rev(method)),   #
                           colour = method == "Naive")) +
   geom_vline(xintercept = 0, linetype = 2, colour = "grey40") +
   geom_pointrange(aes(xmin = CI_low, xmax = CI_high)) +
+  geom_text(aes(label = sprintf("%.2f (SE %.2f)", ACE, SE)), vjust = -1, size = 3.5) +   # above point
   scale_colour_manual(values = c("TRUE" = "grey50", "FALSE" = "#3D5A80"), guide = "none") +
   labs(x = "ACE: difference in PHQ-9 score (95% CI)", y = NULL,
        title = "Effect of social jetlag >= 1 h on PHQ-9") +
