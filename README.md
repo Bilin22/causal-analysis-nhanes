@@ -35,6 +35,16 @@ uses the **4,307** with all 30 covariates observed (complete cases).
 Sleep duration, BMI and waist are possible mediators, so they are not adjusted for.
 
 ## Methods
+```
+naive estimate ─► OAL propensity score ─► overlap + stabilized weights ─► balance (ASMD)
+                                    │
+          ┌──────────────┬──────────┴───────┬────────────────┐
+         IPW       AIPW (doubly robust)   matching    stratification
+          └──────────────┴──────────┬───────┴────────────────┘
+                                    │      + TMLE / Super Learner (extension)
+                                    ▼
+             bootstrap SEs (B = 500) ─► forest plot of all ACE estimates
+```
 1. **Propensity score with variable selection.** The outcome-adaptive lasso (OAL) keeps the
    covariates that predict depression and drops those that only predict social jetlag.
 2. **Four propensity-score estimators:** inverse probability weighting (IPW), doubly robust AIPW,
