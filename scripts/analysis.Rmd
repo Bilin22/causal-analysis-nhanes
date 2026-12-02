@@ -20,7 +20,8 @@ library(survey)
 library(Matching)      
 library(SuperLearner)  
 library(tmle)
-library(ranger)       
+library(ranger)
+library(cobalt)        # love plot
 ```
 
 ```{r config}
@@ -33,7 +34,7 @@ B        <- 500              # bootstrap replicates (whole pipeline refit each t
 ps_clip  <- c(0.01, 0.99)    # PS clipped to this range
 w_cap    <- 10               # cap for stabilized IPW weights
 asmd_ok  <- 0.1              # ASMD < 0.1 good
-asmd_max <- 0.2              # ASMD < 0.2 acceptable
+# asmd_max <- 0.2              # ASMD < 0.2 acceptable
 
 sjl  <- "sjl_ge1h"           # treatment A: social jetlag >= 1 h
 phq9 <- "phq9_score"         # outcome Y: PHQ-9 total (0-27)
@@ -206,25 +207,21 @@ write.csv(round(bal, 4), file.path(out_dir, "balance_ipw.csv"))
 
 - love plot
 
-```{r love-plot, fig.width=7, fig.height=8.5}
-col_raw <- "#E07A5F"                         # terracotta: before weighting
-col_ipw <- "#3D5A80"                         # dusk blue: after IPW
-b <- bal[order(bal$raw), ]
-k <- seq_len(nrow(b))
+`s.d.denom = "treated"` and `binary = "std"` give the ASMD
 
-par(mar = c(4, 13, 2, 1))
-plot(NULL, xlim = c(0, max(b$raw)), ylim = range(k), yaxt = "n", bty = "n",
-     xlab = "absolute standardized mean difference", ylab = "", main = "Covariate balance")
-abline(h = k, col = "grey93")
-abline(v = c(asmd_ok, asmd_max), lty = c(2, 3), col = "grey50")
-segments(b$ipw, k, b$raw, k, col = "grey80")
-points(b$raw, k, pch = 21, bg = col_raw, col = "white", cex = 1.2)
-points(b$ipw, k, pch = 21, bg = col_ipw, col = "white", cex = 1.2)
-axis(2, at = k, labels = rownames(b), las = 1, tick = FALSE, cex.axis = 0.7)
-legend("bottomright", c("Before weighting", "After IPW (stabilized, capped)"),
-       pch = 21, pt.bg = c(col_raw, col_ipw), col = "white", pt.cex = 1.2, bty = "n")
-dev.copy(png, file.path(out_dir, "love_plot.png"), width = 7, height = 8.5, units = "in", res = 300)
-dev.off()
+```{r love-plot-cobalt, fig.width=7, fig.height=8.5}
+col_raw <- "#E07A5F"                        
+col_ipw <- "#3D5A80"                        
+bt <- bal.tab(X, treat = ds$sjl_ge1h, weights = sw, method = "weighting",
+              s.d.denom = "treated", binary = "std", un = TRUE)
+
+lp <- love.plot(bt, abs = TRUE, var.order = "unadjusted", thresholds = c(m = asmd_ok),
+                colors = c(col_raw, col_ipw), shapes = c("circle", "triangle"),
+                sample.names = c("Before weighting", "After IPW (stabilized, capped)"),
+                title = "Covariate balance", position = "bottom") 
+
+lp
+ggsave(file.path(out_dir, "love_plot_cobalt.png"), lp, width = 7, height = 8.5, dpi = 300, bg = "white")
 ```
 
 
