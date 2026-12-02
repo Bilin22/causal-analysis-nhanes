@@ -1,0 +1,251 @@
+---
+title: "analysis"
+output: pdf_document
+---
+
+## Set up \& configs \& Packages
+
+```{r setup, include=FALSE}
+## Working directory = project root; all reads/writes go through here::here()
+knitr::opts_knit$set(root.dir = here::here())
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      dev.args = list(bg = "white"))   # white background, also in saved PNGs
+```
+
+```{r packages}
+library(here)
+library(ggplot2)
+library(oalasso)       # OAL propensity score (uses glmnet)
+library(survey)        
+library(Matching)      
+library(SuperLearner)  
+library(tmle)
+library(ranger)       
+```
+
+```{r config}
+set.seed(931)
+
+out_dir  <- here("results", "analysis")
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+B        <- 500              # bootstrap replicates (whole pipeline refit each time)
+ps_clip  <- c(0.01, 0.99)    # PS clipped to this range
+w_cap    <- 10               # cap for stabilized IPW weights
+asmd_ok  <- 0.1              # ASMD < 0.1 good
+asmd_max <- 0.2              # ASMD < 0.2 acceptable
+
+sjl  <- "sjl_ge1h"           # treatment A: social jetlag >= 1 h
+phq9 <- "phq9_score"         # outcome Y: PHQ-9 total (0-27)
+
+## 30 candidate covariates
+X_vars <- c(
+  # demographics
+  "age", "gender", "race", "education", "married", "household_size", "born_us",
+  "veteran", "season",
+  # socioeconomic
+  "income_poverty_ratio", "insured", "food_insecure", "routine_care",
+  # work schedule
+  "work_status", "hours_worked", "full_time", "days_worked_wk",
+  # health behaviours
+  "smoking_status", "drinks_per_week", "mvpa_min_per_week", "sedentary_min",
+  # chronic conditions
+  "cardiovascular_disease", "hypertension", "diabetes", "cancer", "copd",
+  "arthritis", "asthma", "thyroid", "liver_condition"
+)
+
+```
+
+
+## Utility functions
+
+`std.diff`: absolute (weighted) mean difference divided by the treated-group SD. 
+Factors give one ASMD per level.
+
+```{r utils}
+std.diff <- function(u, z, w) {
+  if (!is.factor(u)) {                       # numeric or 0/1 covariate
+    sd1 <- sd(u[z == 1], na.rm = TRUE)       # treated-group SD (unweighted)
+    if (sd1 > 0) {
+      abs(weighted.mean(u[z == 1], w[z == 1], na.rm = TRUE) -
+          weighted.mean(u[z == 0], w[z == 0], na.rm = TRUE)) / sd1
+    } else { warning("Covariate with standard deviation 0."); 0 }
+  } else {                                   # factor: one ASMD per level
+    sapply(levels(u), function(l) std.diff(as.numeric(u == l), z, w))
+  }
+}
+```
+
+## Load Data
+
+```{r load}
+ds <- read.csv(here("data", "sjl_dep_complete.csv"))
+
+factor_levels <- list(
+  gender         = c("Male", "Female"),
+  race           = c("NH White", "Mexican American", "Other Hispanic", "NH Black",
+                     "NH Asian", "Other/multiracial"),
+  education      = c("Less than high school", "High school/GED", "Some college or more"),
+  season         = c("Nov-Apr", "May-Oct"),
+  work_status    = c("Working", "Retired", "Student", "Homemaker", "Unable to work",
+                     "Other/looking for work"),
+  smoking_status = c("Never", "Former", "Current")
+)
+for (v in names(factor_levels)) ds[[v]] <- factor(ds[[v]], levels = factor_levels[[v]])
+
+X <- ds[, X_vars]            # all covariates
+n <- nrow(ds)
+
+table(ds$sjl_ge1h)
+```
+
+
+## Naive estimate
+
+```{r}
+summary(lm(phq9_score ~ sjl_ge1h, data = ds))
+```
+- unadjusted analysis shows a significant association between social jetlag and phq9 score.
+
+
+## PS model
+
+### OAL
+
+Outcome-adaptive lasso (Shortreed & Ertefaie 2017) with `oalasso::oal()` (guide §3.5.1). It
+standardizes the covariates, gets the outcome coefficients $\tilde\beta_j$ from `lm(Y ~ A + X)`, uses
+the penalty $|\tilde\beta_j|^{-\gamma}$ over the paper's grid ($\lambda_n = n^\delta$,
+$\gamma = 2(3 - \delta)$), picks the fit with the smallest wAMD and clips the PS. Y only sets the
+penalties; it is never a predictor in the PS model.
+
+```{r oal}
+ps_formula <- reformulate(X_vars, response = sjl)
+
+fit_oal <- oal(ps_formula, data = ds, outcome = reformulate(phq9))
+ps      <- fit_oal$ps
+
+fit_oal                          # selected (delta, gamma), retained / excluded covariates
+fit_oal$path                     # wAMD and number selected along the grid
+round(fit_oal$coef.path, 3)      # PS coefficients along the grid
+
+write.csv(fit_oal$selected, file.path(out_dir, "oal_selected.csv"), row.names = FALSE)
+write.csv(round(fit_oal$coef.path, 4), file.path(out_dir, "oal_coef_path.csv"))
+```
+
+
+
+### check PS overlap (histogram \& range)
+
+```{r}
+tapply(ps, ds$sjl_ge1h, summary)
+```
+
+
+```{r overlap, fig.width=7, fig.height=6}
+
+brks <- seq(0, 1, 0.05)
+ymax <- max(table(cut(ps, brks), ds$sjl_ge1h))     # same y-axis in both panels
+
+par(mfrow = c(2, 1), mar = c(4, 4, 2, 1))
+hist(ps[ds$sjl_ge1h == 0], breaks = brks, ylim = c(0, ymax), col = "salmon", border = "white",
+     main = "Untreated (SJL < 1 h)", xlab = "")
+hist(ps[ds$sjl_ge1h == 1], breaks = brks, ylim = c(0, ymax), col = "lightblue", border = "white",
+     main = "Treated (SJL >= 1 h)", xlab = "estimated propensity score (OAL)")
+dev.copy(png, file.path(out_dir, "ps_overlap.png"), width = 7, height = 6, units = "in", res = 300)
+dev.off()
+```
+
+
+### IPW (stabilized)
+
+Stabilized weights (guide §8.1): $sw = A \cdot P(A=1)/PS + (1-A) \cdot P(A=0)/(1-PS)$, capped at
+`w_cap` = 10.
+
+```{r weights}
+p_trt  <- mean(ds$sjl_ge1h)
+sw_raw <- ifelse(ds$sjl_ge1h == 1, p_trt / ps, (1 - p_trt) / (1 - ps))
+sw     <- pmin(sw_raw, w_cap)
+
+tapply(sw_raw, ds$sjl_ge1h, summary)
+sum(sw_raw > w_cap)                          # number of weights capped
+```
+
+- boxplot of weights
+
+```{r weights-box, fig.width=6, fig.height=4.5}
+boxplot(sw_raw ~ ds$sjl_ge1h, col = c("salmon", "lightblue"),
+        names = c("Untreated (SJL < 1 h)", "Treated (SJL >= 1 h)"),
+        xlab = "", ylab = "stabilized weight", main = "Stabilized IPW weights")
+abline(h = w_cap, lty = 2, col = "grey40")   # cap
+dev.copy(png, file.path(out_dir, "weights_box.png"), width = 6, height = 4.5, units = "in", res = 300)
+dev.off()
+```
+
+Extreme weights: the largest weights, with the PS and the covariates that drive it.
+
+```{r weights-extreme}
+top <- order(sw_raw, decreasing = TRUE)[1:10]
+data.frame(sw = round(sw_raw[top], 2), ps = round(ps[top], 3),
+           ds[top, c("sjl_ge1h", "age", "work_status", "full_time", "days_worked_wk")])
+```
+
+- check balance before vs. after weighting
+
+ASMD with `std.diff` for every covariate term, unweighted and with the capped stabilized weights.
+
+```{r balance}
+bal <- data.frame(raw = unlist(lapply(X, std.diff, ds$sjl_ge1h, rep(1, n))),
+                  ipw = unlist(lapply(X, std.diff, ds$sjl_ge1h, sw)))
+round(bal[order(-bal$raw), ], 3)
+
+# number of terms above each threshold, and the largest ASMD
+rbind(ge_0.1 = colSums(bal >= asmd_ok), ge_0.2 = colSums(bal >= asmd_max), max = round(apply(bal, 2, max), 3))
+
+write.csv(round(bal, 4), file.path(out_dir, "balance_ipw.csv"))
+```
+
+- love plot
+
+```{r love-plot, fig.width=7, fig.height=8.5}
+col_raw <- "#E07A5F"                         # terracotta: before weighting
+col_ipw <- "#3D5A80"                         # dusk blue: after IPW
+b <- bal[order(bal$raw), ]
+k <- seq_len(nrow(b))
+
+par(mar = c(4, 13, 2, 1))
+plot(NULL, xlim = c(0, max(b$raw)), ylim = range(k), yaxt = "n", bty = "n",
+     xlab = "absolute standardized mean difference", ylab = "", main = "Covariate balance")
+abline(h = k, col = "grey93")
+abline(v = c(asmd_ok, asmd_max), lty = c(2, 3), col = "grey50")
+segments(b$ipw, k, b$raw, k, col = "grey80")
+points(b$raw, k, pch = 21, bg = col_raw, col = "white", cex = 1.2)
+points(b$ipw, k, pch = 21, bg = col_ipw, col = "white", cex = 1.2)
+axis(2, at = k, labels = rownames(b), las = 1, tick = FALSE, cex.axis = 0.7)
+legend("bottomright", c("Before weighting", "After IPW (stabilized, capped)"),
+       pch = 21, pt.bg = c(col_raw, col_ipw), col = "white", pt.cex = 1.2, bty = "n")
+dev.copy(png, file.path(out_dir, "love_plot.png"), width = 7, height = 8.5, units = "in", res = 300)
+dev.off()
+```
+
+
+
+
+### Estimate ACE
+- inference (bootstrap)
+
+#### IPW
+
+
+#### Matching
+
+
+#### Doubly Robust Estimation
+
+
+#### Stratification (PS quintile)
+
+
+#### Super Learner + Targeted MLE
+
+
+- forest plots of ACEs

@@ -18,16 +18,24 @@ US adults? Data: NHANES 2021–2023. The full plan is in `doc/method.md`.
   - TMLE with Super Learner is an extra check.
 - **Exploratory analysis done** (section 9 of `scripts/data_cleaning.Rmd`). Tables and plots are in
   `results/eda/`.
+- **Analysis script started** (`scripts/analysis.Rmd`). Setup (packages, seed, globals from plan
+  step 0, the 30 covariates in `X_vars`), the `std.diff` helper, and loading
+  `data/sjl_dep_complete.csv` with the factor levels restored (plan step 1).
+  - Naive estimate (plan step 2).
+  - OAL propensity score (plan step 3) with `oalasso::oal()`.
+    Outputs: `results/analysis/oal_selected.csv`, `results/analysis/oal_coef_path.csv`,
+    selection path plot `results/analysis/oal_path.png`.
+  - PS overlap check (plan step 4): `results/analysis/ps_overlap.png`.
+  - Stabilized IPW weights, boxplot, extreme weights, balance before/after and love plot (plan
+    steps 5–6): `weights_box.png`, `balance_ipw.csv`, `love_plot.png` in `results/analysis/`.
 
 ## 2. TODOs
 
-1. Install the R packages `SuperLearner`, `tmle` and `ranger`.
-2. Write `scripts/analysis.Rmd`, following steps 0–9 of the plan.
-3. Fit the propensity score with the outcome-adaptive lasso. Check overlap, the weights and balance.
-4. Estimate the effect with weighting, doubly robust, matching and stratification. Get standard
+1. Finish `scripts/analysis.Rmd` (steps 0–6 are done; steps 7–9 remain).
+2. Estimate the effect with weighting, doubly robust, matching and stratification. Get standard
    errors from 500 bootstrap samples.
-5. Run TMLE and make a forest plot of all the estimates.
-6. Write the report.
+3. Run TMLE and make a forest plot of all the estimates.
+4. Write the report.
 
 ## 3. Findings
 
@@ -61,6 +69,32 @@ All numbers are from the 4,307 complete cases.
   Being unable to work, arthritis and COPD go with higher PHQ-9 but less social jetlag.
 - So the raw 0.70 gap could become larger or smaller after adjustment. The propensity-score
   analysis will tell us.
+
+**Propensity score (OAL)** (`results/analysis/oal_selected.csv`)
+- The 30 covariates give 40 model terms once factors become dummies.
+- wAMD is smallest at the lightest penalty (δ = −10, wAMD 0.201), so OAL keeps 34 of 40 terms.
+- Dropped (almost unrelated to PHQ-9): race Mexican American, education High school/GED, season,
+  routine care, hours worked, cancer.
+- Strongest PS terms (standardized): retired (−0.77), age (−0.56), full time (+0.40), unable to
+  work (−0.30), days worked (−0.28).
+- Selection path (`oal_path.png`): as the penalty grows, terms drop from 34 to 1. Age is the last one
+  left; retired and unable to work last almost as long. Full time and days worked drop early.
+- PS overlap (`ps_overlap.png`): both groups cover the same range (treated 0.04–0.91, controls
+  0.03–0.91), so no one is outside common support. Medians: 0.58 treated, 0.26 controls.
+- Many controls (about 700) have PS 0.05–0.10, where there are few treated. The few treated with
+  low PS will get large weights, which the cap at 10 is there for.
+
+**Stabilized IPW weights** (`weights_box.png`)
+- Mean about 1 in both groups. Largest weight 9.85, so **no weight was capped** at 10.
+- The 10 largest weights (6.9–9.9) are all treated, retired, aged 71–80, with PS 0.04–0.06: older
+  retirees who still have social jetlag are rare.
+- Largest weight among the untreated: 6.3.
+
+**Balance after IPW** (`balance_ipw.csv`, `love_plot.png`)
+- Before weighting: 26 of 46 terms have ASMD ≥ 0.1 and 14 have ≥ 0.2 (worst: retired 1.56).
+- After weighting: **all 46 terms are below 0.1**; the largest is 0.084.
+- The two least balanced after weighting are hours worked (0.084) and cancer (0.082), both dropped
+  by OAL. They are still below 0.1, so the PS model does not need changing.
 
 **Missing data**
 - Only a few variables have missing values: income-to-poverty ratio (12%), food insecurity (6%), and

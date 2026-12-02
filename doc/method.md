@@ -128,7 +128,7 @@ Code: `scripts/analysis.Rmd`, one section per step. Outputs: `results/analysis/`
 - fit the PS model with outcome-adaptive lasso (OAL) for variable selection; clip PS to [0.01, 0.99].
 - check PS overlap in trt vs. ctrl group (histogram, PS range).
 - compute stabilized IPW weights: $sw = A \cdot \frac{P(A=1)}{PS} + (1-A) \cdot \frac{P(A=0)}{1-PS}$
-- plot histogram of stabilized weights, truncate extreme weights at 10 (if any).
+- plot boxplot of stabilized weights by trt vs. ctrl grp, truncate extreme weights at 10 (if any).
 - check covariate balance before and after weighting, visualize with love plot (ASMD < 0.2 is considered balanced).
 
 #### 3. Estimate ACE (OAL PS)
@@ -166,7 +166,7 @@ Code: `scripts/analysis.Rmd`, one section per step. Outputs: `results/analysis/`
 References: **guide** = `reference/causal_analysis_guide.md` (built from the PS case study) and
 `reference/causal_analysis_template.R`; **A4Q3** = the NHEFS assignment code (IPW, matching, DR, bootstrap).
 
-0. **Configuration.** Load the packages (`glmnet`, `survey`, `Matching`, `SuperLearner`, `tmle`, `ranger`,
+0. **Configuration.** Load the packages (`oalasso`, `survey`, `Matching`, `SuperLearner`, `tmle`, `ranger`,
    `ggplot2`, `here`). Define the globals at the top: `set.seed(931)`, `out_dir = here("results",
    "analysis")`, `B = 500`, `ps_clip = c(0.01, 0.99)`, `w_cap = 10`, `asmd_ok = 0.1`, `asmd_max = 0.2`,
    and `X_vars` (the 30 candidate covariates).
@@ -178,12 +178,12 @@ References: **guide** = `reference/causal_analysis_guide.md` (built from the PS 
 
 2. **Naive estimate.** `lm(phq9_score ~ sjl_ge1h)`. Benchmark only (guide §2).
 
-3. **PS model (OAL).** Manual `glmnet` code from guide §3.5. The outcome is never a predictor of A.
-   - Build the `model.matrix` of the 30 covariates and standardize it. Get β̃ from `lm(Y ~ A + Xs)`.
-   - Penalty factor = |β̃|^(−γ) over the Shortreed–Ertefaie grid (λₙ = n^e, γ = 2(3 − e)); fit the lasso
-     logistic model of A on Xs; choose the λ with the smallest wAMD.
-   - Clip PS to [0.01, 0.99]. Save the selected covariates and the coefficient path. Optional check
-     against `oalasso::oal()`.
+3. **PS model (OAL).** `oalasso::oal(A ~ 30 covariates, data, outcome = ~ phq9_score, clip = c(0.01, 0.99))`
+   (guide §3.5.1). The package standardizes the covariates, gets β̃ from `lm(Y ~ A + Xs)`, uses the penalty
+   factor |β̃|^(−γ) over the Shortreed–Ertefaie grid (λₙ = n^δ, γ = 2(3 − δ)), fits the lasso logistic
+   model of A, chooses the fit with the smallest wAMD and clips the PS. The outcome is never a predictor
+   of A. Save the selected covariates (`$selected`) and the coefficient path (`$coef.path`). The manual
+   `glmnet` version (guide §3.5) gave the same choice (max PS difference 0.0007).
 
 4. **Overlap.** PS histograms by group and the PS range in each group (A4Q3 (1); guide §3.2).
 
@@ -224,4 +224,4 @@ References: **guide** = `reference/causal_analysis_guide.md` (built from the PS 
    - Figures: PS overlap, weight histogram, love plot, forest plot.
    - Limitations: see Overview §5.
 
-**Packages to install:** `SuperLearner`, `tmle`, `ranger`; optionally `oalasso`, to check the manual OAL.
+**Packages to install:** `oalasso`, `SuperLearner`, `tmle`, `ranger`.
