@@ -248,6 +248,7 @@ c(ACE = ace_ipw, svy_SE = ipw_svy_se)
 ```
 
 #### Matching
+
 - 1-1 NN matching on the logit(ps) with replacement,
 bias-adjusted, with caliper = 0.2 SD of logit(ps)
 
@@ -296,14 +297,139 @@ ace_strat
 ```
 
 
-
-
-
 #### Doubly Robust Estimation
 
+AIPW: a linear outcome model fit in each arm on the OAL-selected terms, predicted for
+everyone ($\hat m_1$, $\hat m_0$), combined with the OAL PS. Consistent if either the PS model or
+the outcome models are correct.
+
+- ps model (oal)
+- outcome regression using data from trt only/ctrl only, predict for all subjects
+- estimate ACE
+
+$$\hat\tau_{DR} = \frac1n\sum\frac{A_iY_i - (A_i - \hat{ps}_i)\hat m_1(X_i)}{\hat{ps}_i}
+- \frac1n\sum\frac{(1-A_i)Y_i + (A_i - \hat{ps}_i)\hat m_0(X_i)}{1-\hat{ps}_i}$$
+
+```{r dr-outcome}
+# OAL selects model-matrix terms (factor levels)
+X_mm  <- model.matrix(reformulate(X_vars), data = ds)[, -1]
+d_sel <- data.frame(phq9_score = ds$phq9_score,
+                    X_mm[, fit_oal$selected$term[fit_oal$selected$selected]])
+dim(d_sel)
+
+A <- ds$sjl_ge1h
+Y <- ds$phq9_score
+out1 <- lm(phq9_score ~ ., data = d_sel[A == 1, ])    # treated only
+out0 <- lm(phq9_score ~ ., data = d_sel[A == 0, ])    # controls only
+m1 <- predict(out1, d_sel)                            # predict for everyone
+m0 <- predict(out0, d_sel)
+```
+
+```{r dr-est}
+ace_dr <- mean((A * Y - (A - ps) * m1) / ps) - mean(((1 - A) * Y + (A - ps) * m0) / (1 - ps))
+
+# influence-function SE
+I_i      <- (A * Y - (A - ps) * m1) / ps - ((1 - A) * Y + (A - ps) * m0) / (1 - ps) - ace_dr
+dr_if_se <- sqrt(sum(I_i^2)) / n
+c(ACE = ace_dr, IF_SE = dr_if_se)
+```
 
 
-#### Super Learner + Targeted MLE
+#### Super Learner + Targeted MLE - PS \& ACE
+
+- SL (blends several ML models chosen by CV)
+  - ensemble learner: fits a library of candidate learners (mean, GLM, lasso, random forest, MARS)
+  - V-fold CV gives each learner's out-of-sample predictions, SL takes the convex combination
+    (weights $\ge 0$, sum to 1) that minimizes CV MSE
+  - asymptotically performs as well as the best learner in the library 
+  - used to estimate:
+    outcome $\bar Q(A,X) = E[Y \mid A, X]$ and PS $g(X) = P(A = 1 \mid X)$
+
+- TMLE (predicts each person's outcome with vs. without SJL, makes a targeted correction using the PS, then averages.)
+  - initial fit: $\hat{\bar Q}(A,X)$ from SL, predicted for everyone under $A=1$ and $A=0$
+  - PS: $\hat g(X)$ from SL, truncated to [0.01, 0.99]
+  - clever covariate: $H(A,X) = \frac{A}{\hat g(X)} - \frac{1-A}{1-\hat g(X)}$
+  - targeting step: regress $Y$ (scaled to [0, 1]) on $H$ with $\text{logit}\,\hat{\bar Q}$ as offset
+    to get $\hat\varepsilon$; update $\hat{\bar Q}^* = \text{expit}(\text{logit}\,\hat{\bar Q} + \hat\varepsilon H)$
+  - plug-in estimate of the ACE:
+    $$\hat\tau_{TMLE} = \frac1n\sum_{i=1}^n \left[\hat{\bar Q}^*(1,X_i) - \hat{\bar Q}^*(0,X_i)\right]$$
+  - SE from the efficient influence curve (same as AIPW):
+    $IC_i = H(A_i,X_i)\,(Y_i - \hat{\bar Q}^*(A_i,X_i)) + \hat{\bar Q}^*(1,X_i) - \hat{\bar Q}^*(0,X_i) - \hat\tau_{TMLE}$
+
+- properties: doubly robust without linear model assumptions.
+- all 30 candidate covariates are passed to SL (OAL selection applies to the PS model only);
+  SE is IC-based.
+
+- the initial $\hat{\bar Q}$ and $\hat g$ are cross-fitted (K = 5 folds): each person's predictions
+  come from SL fits that did not use that person. In-sample SL predictions overfit (ranger nearly
+  memorizes the data), which separates the PS of the two groups and shrinks the IC-based SE.
+
+```{r sl-lib}
+# ranger is the slow learner and SL.ranger uses 1 thread by default: same learner, more threads
+SL.ranger.mt <- function(...) SL.ranger(..., num.threads = parallel::detectCores() - 1)
+sl_lib <- c("SL.mean", "SL.glm", "SL.glmnet", "SL.ranger.mt")
+
+W  <- data.frame(X_mm)       # all 30 covariates as dummies (40 columns); syntactic names for ranger
+AW <- data.frame(A = A, W)
+AW1 <- AW; AW1$A <- 1        # everyone treated
+AW0 <- AW; AW0$A <- 0        # everyone untreated
+```
+
+```{r tmle-crossfit}
+K <- 5
+set.seed(931)
+fold <- sample(rep(1:K, length.out = n))
+
+Q1 <- Q0 <- g_cf <- numeric(n)
+sl_coef <- sl_risk <- vector("list", K)
+
+t_cf <- system.time(for (k in 1:K) {
+  tr <- fold != k
+  te <- fold == k
+  # outcome model E[Y | A, X], predicted for the held-out fold under A = 1 and A = 0
+  sl_Q <- SuperLearner(Y[tr], X = AW[tr, ], SL.library = sl_lib, cvControl = list(V = 10))
+  Q1[te] <- predict(sl_Q, AW1[te, ], onlySL = TRUE)$pred
+  Q0[te] <- predict(sl_Q, AW0[te, ], onlySL = TRUE)$pred
+  # PS model P(A = 1 | X), predicted for the held-out fold
+  sl_g <- SuperLearner(A[tr], X = W[tr, ], family = binomial(), SL.library = sl_lib,
+                       cvControl = list(V = 10))
+  g_cf[te] <- predict(sl_g, W[te, ], onlySL = TRUE)$pred
+  sl_coef[[k]] <- rbind(Q = sl_Q$coef, g = sl_g$coef)
+  sl_risk[[k]] <- rbind(Q = sl_Q$cvRisk, g = sl_g$cvRisk)
+})
+t_cf
+parallel::detectCores()
+```
+
+Targeting step and IC-based SE with `tmle()`, given the cross-fitted initial fits.
+
+```{r tmle}
+fit_tmle <- tmle(Y = Y, A = A, W = W, Q = cbind(Q0, Q1), g1W = g_cf,
+                 gbound = ps_clip)            # truncate the SL PS to [0.01, 0.99]
+```
+
+SL weights and CV risk (MSE) of each learner, averaged over the 5 folds.
+
+```{r tmle-sl}
+round(Reduce(`+`, sl_coef) / K, 3)
+round(Reduce(`+`, sl_risk) / K, 3)
+```
+
+Overlap of the cross-fitted SL propensity score.
+
+```{r tmle-ps}
+tapply(g_cf, A, summary)
+sum(g_cf < ps_clip[1] | g_cf > ps_clip[2])    # number truncated
+```
+
+```{r tmle-ace}
+est <- fit_tmle$estimates$ATE
+ace_tmle    <- est$psi
+tmle_if_se  <- sqrt(est$var.psi)
+c(ACE = ace_tmle, IF_SE = tmle_if_se, CI = est$CI, p = est$pvalue)
+```
+
+
 
 
 - forest plots of ACEs

@@ -68,7 +68,8 @@ reference/  course PS guide + R template (links to notes/ inside point to files 
   `table()`, ...), use it. Use `ggplot2` only when base R would be clumsy.
 
 ## Computation (Super Learner, TMLE, bootstrap)
-- Fit Super Learner + TMLE once, serially. Don't bootstrap TMLE; use its influence-function SE.
+- Fit cross-fitted (K = 5) Super Learner + TMLE once, in a serial loop over the folds. `SL.ranger` may use
+  `num.threads` (a wrapper such as `SL.ranger.mt`). Don't bootstrap TMLE; use its influence-function SE.
 - Keep the SL library small, with default tuning (e.g. `SL.mean`, `SL.glm`, `SL.glmnet`, `SL.ranger`).
   No tuning grids, BART or extra learners unless asked.
 - Parallel computing is only for the B = 500 bootstrap loop, and only when it's needed:

@@ -35,19 +35,27 @@ US adults? Data: NHANES 2021–2023. The full plan is in `doc/method.md`.
   - Stratification (plan step 7): PS quintiles, size-weighted average of the within-stratum
     differences, boxplot of the PS by group within each stratum (chunks `strata`, `strata-box`,
     `strat-est`): `results/analysis/ps_strata_box.png`.
+  - Doubly robust AIPW (plan step 7): linear outcome model in each arm on the 34 OAL-selected terms,
+    combined with the OAL PS, with the influence-function SE as a check (chunks `dr-outcome`, `dr-est`).
+  - Super Learner + TMLE (plan step 7 extension): cross-fitted initial fits (K = 5 folds, in each
+    fold `SuperLearner()` with mean / glm / glmnet / ranger, V = 10, for Q and g on the other folds),
+    then `tmle()` with those Q and g, g truncated to [0.01, 0.99], all 30 covariates (40 dummy
+    columns). ranger runs multi-threaded (`SL.ranger.mt`). Chunks `sl-lib`, `tmle-crossfit`,
+    `tmle`, `tmle-sl`, `tmle-ps`, `tmle-ace`.
 
 ## 2. TODOs
 
-1. Finish `scripts/analysis.Rmd` (steps 0–6 are done; steps 7–9 remain).
-2. Estimate the effect with the doubly robust estimator (IPW, matching and stratification done).
-   Get standard errors from 500 bootstrap samples for IPW, AIPW and stratification.
-3. Run TMLE and make a forest plot of all the estimates.
+1. Finish `scripts/analysis.Rmd` (step 7 is done, steps 8–9 remain).
+2. Get standard errors from 500 bootstrap samples for IPW, AIPW and stratification, refitting OAL
+   in every replicate.
+3. Make a forest plot of all the estimates.
 4. Write the report.
 
 ## 3. Findings
 
-So far these are only unadjusted (raw) comparisons, so they are **not** causal answers yet.
-All numbers are from the 4,307 complete cases.
+The EDA parts below are unadjusted (raw) comparisons, **not** causal answers. The IPW, matching,
+stratification and AIPW estimates are adjusted, so they are causal under the plan's assumptions,
+but their bootstrap SEs are still to do. All numbers are from the 4,307 complete cases.
 
 **Who has social jetlag**
 - 1,730 people (40%) have social jetlag ≥ 1 h; 2,577 (60%) do not.
@@ -122,6 +130,24 @@ All numbers are from the 4,307 complete cases.
   in every stratum, but the treated are a little higher in each, most in Q2 (widest stratum,
   PS 0.10–0.34). With only 5 strata some confounding stays inside each stratum, which may explain
   the larger estimate.
+
+**Doubly robust (AIPW) estimate** (chunk `dr-est`, printed in the knit only)
+- ACE = **0.15** (influence-function SE 0.17). The bootstrap SE (to do) is the one to report.
+- In line with IPW (0.18) and matching (0.19). The outcome models alone give a similar 0.16
+  (mean of m₁ − m₀), so the PS and outcome models agree.
+
+**SL + TMLE estimate** (chunks `tmle-crossfit` to `tmle-ace`, printed in the knit only)
+- ACE = **0.10** (influence-function SE 0.15, 95% CI −0.19 to 0.40, p = 0.49). Slightly below
+  AIPW (0.15), IPW (0.18) and matching (0.19), with a similar SE.
+- SL weights (mean over folds): outcome glm 0.53, ranger 0.39, glmnet 0.08. PS glm 0.52, ranger
+  0.38, glmnet 0.11. CV MSE for Y is about the same for glm, glmnet and ranger (17.7–17.9, vs 21.6
+  for the mean), so there is little nonlinearity for ranger to add.
+- Cross-fitted PS overlaps well: controls 0.02–0.86, treated 0.03–0.86, none truncated.
+- Why cross-fit: the first version used in-sample SL predictions. ranger nearly memorized the data
+  (in-sample PS: controls 0.00–0.38, treated 0.48–0.95, Y residual SD 2.2 in-sample vs 4.2
+  out-of-bag), which gave a too-small SE (0.10) and broke overlap.
+- Run time: 92 s elapsed for the 5-fold cross-fitting, serial loop, ranger on 9 threads (10 cores).
+  The old single fit took 339 s with 1 thread.
 
 **Missing data**
 - Only a few variables have missing values: income-to-poverty ratio (12%), food insecurity (6%), and

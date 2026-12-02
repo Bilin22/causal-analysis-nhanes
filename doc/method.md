@@ -141,6 +141,9 @@ Code: `scripts/analysis.Rmd`, one section per step. Outputs: `results/analysis/`
 - **(extension) causal ML: Super Learner (SL) + TMLE**, using the complete data and all 30 covariates (no variable selection).
   - Super Learner: 10-fold cross-validated ensemble of `SL.mean`, `SL.glm`, `SL.glmnet` (lasso), `SL.ranger` (random forest),
     fitted for the outcome model $E[Y \mid A, X]$ and the PS model $g(X) = P(A = 1 \mid X)$.
+  - cross-fitting (K = 5 folds): each person's initial Q and g come from SL fits that did not use that
+    person. In-sample SL predictions overfit (ranger nearly memorizes the data), which separates the PS
+    of the two groups and makes the influence-function SE too small.
   - TMLE (g-computation with correction):
     1. initial outcome predictions from SL under A = 1 and A = 0
     2. clever covariate from the SL PS: $H = \frac{A}{g(X)} - \frac{1-A}{1-g(X)}$
@@ -207,9 +210,12 @@ References: **guide** = `reference/causal_analysis_guide.md` (built from the PS 
      `index.treated`, `index.control` and `weights`. Report the Abadie–Imbens SE.
    - **Stratification:** cut the PS at its quintiles and check that each stratum has both groups.
      ACE = Σₖ (nₖ/n)(Ȳ₁ₖ − Ȳ₀ₖ). Check balance within each stratum (guide §4.2, §5.3).
-   - **TMLE + Super Learner (extension):** `tmle(Y, A, W = all 30 covariates, Q.SL.library = lib,
-     g.SL.library = lib, V = 10)` with `lib = c("SL.mean", "SL.glm", "SL.glmnet", "SL.ranger")`. Report the
-     ACE with its influence-function SE and 95% CI, and check the overlap of the SL PS.
+   - **TMLE + Super Learner (extension):** split the data into K = 5 folds. In each fold, fit
+     `SuperLearner()` (V = 10, `lib = c("SL.mean", "SL.glm", "SL.glmnet", "SL.ranger")`, ranger with
+     `num.threads`) on the other folds for Q(A, X) and g(X), and predict Q(1, X), Q(0, X) and g(X) for the
+     held-out fold. Then `tmle(Y, A, W = all 30 covariates, Q = cbind(Q0, Q1), g1W = g, gbound = 0.01)`
+     does the targeting step. Report the ACE with its influence-function SE and 95% CI, the SL weights
+     and CV risks, and check the overlap of the cross-fitted PS.
 
 8. **Inference.**
    - Bootstrap with B = 500, refitting the whole pipeline in every replicate: OAL selection, clipping,
