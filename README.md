@@ -1,6 +1,6 @@
 # Causal Inference with NHANES 2021–2023
 
-Group project for STAT 931 that applies causal inference methods to NHANES 2021–2023.
+An interesting causal inference project with NHANES 2021–2023 cycle.
 
 ## Background and motivation
 Depression is one of the most common health conditions in the US, so finding modifiable risk factors
