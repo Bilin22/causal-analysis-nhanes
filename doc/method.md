@@ -86,7 +86,7 @@ mental-health professional (a consequence of Y). Antidepressant use is not avail
 - **Code and output:** `scripts/data_cleaning.Rmd` writes `data/sjl_dep.csv` (5,064 rows × 35 columns: id,
   `sjl_ge1h`, `sjl_hours`, `phq9_score`, 30 candidates, `sleep_hours_avg`) and `data/sjl_dep_complete.csv`
   (the 4,307 complete cases). Raw downloads are cached in
-  `data/raw_sjl.csv`. NHANES codes and derivations are in `doc/data_description.md` §0.
+  `data/raw_sjl.csv`. NHANES codes and derivations are in `doc/data_description.md` §1.
 - **Coding:** binary variables are 0/1 (1 = yes). Multi-level factors are saved as text labels; re-create
   them with `factor(x, levels = ...)` after `read.csv()`. Refused / don't-know answers are NA.
 - **Sample flow:** 11,933 in DEMO_L → 8,860 MEC-examined → 6,064 aged ≥ 20 → 6,023 not pregnant → 5,885
@@ -172,7 +172,7 @@ References: **guide** = `reference/causal_analysis_guide.md` (built from the PS 
    and `X_vars` (the 30 candidate covariates).
 
 1. **Load data.** Read `data/sjl_dep_complete.csv` (4,307 × 35) with `here::here()`. Re-create the
-   factors with the levels in `doc/data_description.md` §0. The EDA (missingness, Table 1, raw ASMD with
+   factors with the levels in `doc/data_description.md` §1. The EDA (missingness, Table 1, raw ASMD with
    `std.diff(u, A, w = 1)`, naive difference) is already in `scripts/data_cleaning.Rmd` §9 and
    `results/eda/`; reuse its `std.diff` (A4Q3; guide §5.2).
 
