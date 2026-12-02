@@ -17,7 +17,7 @@
 
   Write it in plain, simple language, using short lists. Rewrite sections as things change; it is not a dated log.
 - Write the question and analysis plan in `doc/method.md` and the data and variable notes in `doc/data_description.md`.
-- Capture changes in scripts and doc.
+- Capture changes in scripts and doc, and update the corresponding parts based on the changes.
 
 ## Layout
 ```
@@ -66,6 +66,21 @@ reference/  course PS guide + R template (links to notes/ inside point to files 
   chunks) unless asked. If an edit of theirs breaks something, fix only what is broken and say so.
 - **Base R first.** If base R does the job cleanly (`hist()`, `plot()`, `boxplot()`, `matplot()`,
   `table()`, ...), use it. Use `ggplot2` only when base R would be clumsy.
+
+## Computation (Super Learner, TMLE, bootstrap)
+- Fit Super Learner + TMLE once, serially. Don't bootstrap TMLE; use its influence-function SE.
+- Keep the SL library small, with default tuning (e.g. `SL.mean`, `SL.glm`, `SL.glmnet`, `SL.ranger`).
+  No tuning grids, BART or extra learners unless asked.
+- Parallel computing is only for the B = 500 bootstrap loop, and only when it's needed:
+  first time about 10 replicates with `system.time()` and extrapolate. If the full run would take
+  more than about 10 minutes, parallelize; otherwise keep it serial.
+- To parallelize, use `future.apply::future_lapply()` with
+  `plan(multisession, workers = parallelly::availableCores() - 1)` and `future.seed = TRUE`,
+  keeping `set.seed(931)`. Call `plan(sequential)` afterwards. Don't use `foreach`/`doParallel`,
+  `mcSuperLearner()` or `parallel = "multicore"` (forking doesn't work on Windows).
+- Save the bootstrap estimates to `results/analysis/boot_estimates.csv`. A later knit reads that file instead of re-running, unless I ask for a rerun or the pipeline has changed.
+- Note the run time and core count in `doc/WIP.md` under Findings.
+
 
 ## Collaboration
 - `git pull` before starting work. Commit and push directly to `main`; use a feature branch / PR only when asked.
