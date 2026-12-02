@@ -26,12 +26,12 @@ reference/  course PS guide + R template (links to notes/ inside point to files 
 
 ## Data pipeline (in progress)
 - Data come from the `nhanesA` R package (`nhanes("DEMO_L", translated = FALSE)` and so on). `translated = FALSE` keeps the numeric codes, so the missing codes (7/9, 77/99, 777/999, 7777/9999) can be recoded explicitly. **The codes differ by variable.** For example, 7 and 9 are valid values of `ALQ121`.
-- `scripts/data_cleaning.Rmd` is the only build. It lists every raw NHANES item in `nhanes_items`, builds each variable under its final name (sections follow `doc/method.md`), checks the result with `stopifnot`, and writes **CSV only**: `data/sjl_dep.csv` (5,064 × 35), plus EDA in `results/eda/`. Raw downloads are cached in `data/raw_sjl.csv`; the cache is re-downloaded automatically when an item is added.
+- `scripts/data_cleaning.Rmd` is the only build. It lists every raw NHANES item in `nhanes_items`, builds each variable under its final name (sections follow `doc/method.md`), checks the result with `stopifnot`, and writes **CSV only**: `data/sjl_dep.csv` (5,064 × 35), `data/sjl_dep_complete.csv` (4,307 complete cases), plus the unadjusted EDA in `results/eda/` (missingness, Table 1, raw ASMD, naive difference). Raw downloads are cached in `data/raw_sjl.csv`; the cache is re-downloaded automatically when an item is added.
 - Coding: binary variables are 0/1 (1 = yes); multi-level categorical variables are `factor()`s with readable labels (first level = reference), written as text. After `read.csv()`, re-create them with `factor(x, levels = ...)` (levels in `doc/data_description.md` §0). No `.rds` files.
 - Knitting sets the working directory to `scripts/`, so read and write data with `here::here("data", ...)`.
 - Sample: age ≥ 20 (settled: `DMDEDUC2` is asked of 20+ only), MEC-examined (`RIDSTATR == 2`), not pregnant.
-- Don't drop incomplete cases in the build. Subset and handle missing data per question; for example, `income_poverty_ratio` (`pir`) is about 10–15% missing.
-- The SJL analysis keeps the 4,307 complete cases: `scripts/analysis.Rmd` (step 1) writes `data/sjl_dep_complete.csv`. Outputs go to `results/analysis/`.
+- Don't drop incomplete cases from `sjl_dep.csv`; the complete cases go in a separate file. Subset and handle missing data per question; for example, `income_poverty_ratio` (`pir`) is about 10–15% missing.
+- The SJL analysis (`scripts/analysis.Rmd`) reads `data/sjl_dep_complete.csv`. Outputs go to `results/analysis/`.
 
 ## NHANES conventions
 - Survey design: `SDMVPSU`, `SDMVSTRA`, and `WTMEC2YR` (exam weight); **Not used in the SJL → PHQ-9 analysis and not in `sjl_dep.csv`** (group decision 2026-11-29): the estimand is the sample ATE, with no survey-weighted sensitivity check. For analyses that use dietary or caffeine data (both 24-h recalls), use `WTDR2D`.

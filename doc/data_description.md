@@ -14,10 +14,8 @@ chronic conditions) and average sleep hours. The
 dataset keeps the real CDC respondent identifiers (SEQN, saved as `id`).
 
 Missing data: `income_poverty_ratio` 11.8%, `food_insecure` 6.3%, all other columns ≤ 1%
-(`results/eda/missingness.csv`). The build keeps
-incomplete cases; missing data are handled in the analysis (see `doc/method.md`). The analysis keeps the
-4,307 complete cases (85%) and saves them as `data/sjl_dep_complete.csv`, written by `scripts/analysis.Rmd`,
-not by the build.
+(`results/eda/missingness.csv`). `data/sjl_dep.csv` keeps incomplete cases. The build also writes the
+4,307 complete cases (85%) to `data/sjl_dep_complete.csv`, which the analysis uses (see `doc/method.md`).
 
 
 

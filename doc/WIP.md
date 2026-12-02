@@ -20,13 +20,16 @@ methods on NHANES 2021–2023. The full plan is in `doc/method.md`.
   variables for the propensity score. That score feeds four estimators: weighting (stabilized weights,
   capped at 10), a doubly robust estimator, matching and stratification. TMLE with Super Learner (a
   machine-learning ensemble) is an extra check.
+- Exploratory analysis in `scripts/data_cleaning.Rmd`, which also saves the 4,307 complete cases to
+  `data/sjl_dep_complete.csv`. In the complete cases, PHQ-9 is 0.70 points higher with social jetlag
+  (4.41 vs 3.71). Before weighting, 14 of 46 covariate terms have ASMD ≥ 0.2; the largest are being
+  retired, age and the work variables (`results/eda/balance_raw.csv`).
 
 ## Next
 1. Install `SuperLearner`, `tmle` and `ranger`.
 2. Write `scripts/analysis.Rmd` following implementation steps 0–9.
-3. Load the data, save the complete cases, and make Table 1 and the raw balance check.
-4. Fit the propensity score with the outcome-adaptive lasso; check overlap, the weights, and balance.
-5. Estimate the effect with weighting, the doubly robust estimator, matching and stratification;
+3. Fit the propensity score with the outcome-adaptive lasso; check overlap, the weights, and balance.
+4. Estimate the effect with weighting, the doubly robust estimator, matching and stratification;
    bootstrap the standard errors (500 resamples).
-6. Run TMLE and draw the forest plot of all the estimates.
-7. Write the report.
+5. Run TMLE and draw the forest plot of all the estimates.
+6. Write the report.

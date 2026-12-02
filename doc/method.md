@@ -84,7 +84,8 @@ mental-health professional (a consequence of Y). Antidepressant use is not avail
 ### Preprocessing
 
 - **Code and output:** `scripts/data_cleaning.Rmd` writes `data/sjl_dep.csv` (5,064 rows × 35 columns: id,
-  `sjl_ge1h`, `sjl_hours`, `phq9_score`, 30 candidates, `sleep_hours_avg`). Raw downloads are cached in
+  `sjl_ge1h`, `sjl_hours`, `phq9_score`, 30 candidates, `sleep_hours_avg`) and `data/sjl_dep_complete.csv`
+  (the 4,307 complete cases). Raw downloads are cached in
   `data/raw_sjl.csv`. NHANES codes and derivations are in `doc/data_description.md` §0.
 - **Coding:** binary variables are 0/1 (1 = yes). Multi-level factors are saved as text labels; re-create
   them with `factor(x, levels = ...)` after `read.csv()`. Refused / don't-know answers are NA.
@@ -102,9 +103,11 @@ mental-health professional (a consequence of Y). Antidepressant use is not avail
 - **Missing data:** `income_poverty_ratio` 11.8%, `food_insecure` 6.3%, all others ≤ 1%. 4,307 of 5,064
   participants (85%) have all 30 covariates. The analysis uses these complete cases only.
 - The target is the ACE in the analytic sample, therefore survey weights are omitted.
-- keep the complete cases (4,307) and save as csv (`sjl_dep_complete.csv`) for the analysis (we assume missingness is non-informative, could be a limitation),
+- keep the complete cases (4,307) and save as csv (`sjl_dep_complete.csv`) for the analysis (we assume missingness is non-informative, could be a limitation). Done in `scripts/data_cleaning.Rmd`.
 
 ### Exploratory analysis (unadjusted)
+
+Done in `scripts/data_cleaning.Rmd` §9; outputs in `results/eda/`.
 
 - report missingness
 - build table 1. with complete data, then check balance (ASMD with `std.diff`) for all covariates before any weighting (w = 1).
@@ -168,13 +171,10 @@ References: **guide** = `reference/causal_analysis_guide.md` (built from the PS 
    "analysis")`, `B = 500`, `ps_clip = c(0.01, 0.99)`, `w_cap = 10`, `asmd_ok = 0.1`, `asmd_max = 0.2`,
    and `X_vars` (the 30 candidate covariates).
 
-1. **Load data and EDA.** Read `data/sjl_dep.csv` (5,064 × 35) with `here::here()`. Re-create the factors
-   with the levels in `doc/data_description.md` §0.
-   - Report missingness per covariate (`income_poverty_ratio` 11.8%, `food_insecure` 6.3%, the rest ≤ 1%).
-   - Keep the complete cases (4,307) and write `data/sjl_dep_complete.csv`. The build keeps incomplete
-     cases, so this is done here.
-   - Table 1 by `sjl_ge1h`. Raw ASMD for all 30 covariates with `std.diff(u, A, w = 1)`; factors give one
-     value per level (A4Q3; guide §5.2).
+1. **Load data.** Read `data/sjl_dep_complete.csv` (4,307 × 35) with `here::here()`. Re-create the
+   factors with the levels in `doc/data_description.md` §0. The EDA (missingness, Table 1, raw ASMD with
+   `std.diff(u, A, w = 1)`, naive difference) is already in `scripts/data_cleaning.Rmd` §9 and
+   `results/eda/`; reuse its `std.diff` (A4Q3; guide §5.2).
 
 2. **Naive estimate.** `lm(phq9_score ~ sjl_ge1h)`. Benchmark only (guide §2).
 
