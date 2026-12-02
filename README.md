@@ -55,6 +55,36 @@ naive estimate ─► OAL propensity score ─► overlap + stabilized weights �
 
 Full plan in `doc/method.md`, variable definitions in `doc/data_description.md`.
 
+## Summary of findings
+**Main result: after adjustment, social jetlag ≥ 1 h has a small effect on PHQ-9 that is not
+statistically significant.** Every method puts the ACE at 0.1–0.3 points, and every 95% CI includes 0.
+| Method | ACE | SE | 95% CI | p | SE type |
+|---|---|---|---|---|---|
+| Naive (unadjusted) | 0.70 | 0.14 | 0.42 to 0.98 | < 0.001 | OLS |
+| IPW | 0.18 | 0.17 | −0.15 to 0.51 | 0.29 | bootstrap |
+| Matching | 0.19 | 0.22 | −0.25 to 0.62 | 0.40 | Abadie–Imbens |
+| Stratification | 0.30 | 0.17 | −0.03 to 0.62 | 0.07 | bootstrap |
+| AIPW | 0.15 | 0.17 | −0.19 to 0.49 | 0.39 | bootstrap |
+| TMLE + Super Learner | 0.10 | 0.15 | −0.19 to 0.40 | 0.49 | influence function |
+
+Source: `results/analysis/ace_estimates.csv`.
+
+- **The raw gap is mostly confounding.** People with social jetlag score 0.70 points higher before
+  adjustment, but they are also much younger (45 vs 60 years) and far more often working (77% vs 42%).
+  Once the groups are balanced, the gap shrinks to about 0.1–0.3.
+- **The effect is small even at its upper limit.** The largest upper CI limit is 0.62 points on a 0–27
+  scale, well below a clinically meaningful change.
+- **The methods agree.** IPW, matching and AIPW give 0.15–0.19. Stratification is a bit higher (0.30),
+  likely because some confounding remains within each of the five strata. TMLE is a bit lower (0.10).
+- **The propensity score works well.** OAL keeps 34 of 40 covariate terms. Both groups cover the same
+  PS range (0.03–0.91), so positivity holds. No stabilized weight reaches the cap of 10 (largest
+  9.85). After weighting, all 46 terms have ASMD < 0.1 (largest 0.084, down from 1.56 before).
+- **Inference.** The bootstrap (B = 500, refitting the whole pipeline) agrees with the influence-function
+  SE for AIPW (both 0.17). TMLE uses 5-fold cross-fitting to avoid overfitting by the random forest.
+
+These estimates are causal only under the assumptions in `doc/method.md` (no unmeasured confounding,
+positivity, consistency, SUTVA). Running details and diagnostics are in `doc/WIP.md`.
+
 ## Getting started
 ```bash
 git clone https://github.com/Bilin22/causal-analysis-nhanes.git
