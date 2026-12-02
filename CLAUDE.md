@@ -32,7 +32,7 @@ reference/  course PS guide + R template (links to notes/ inside point to files 
 
 ## Data pipeline (in progress)
 - Data come from the `nhanesA` R package (`nhanes("DEMO_L", translated = FALSE)` and so on). `translated = FALSE` keeps the numeric codes, so the missing codes (7/9, 77/99, 777/999, 7777/9999) can be recoded explicitly. **The codes differ by variable.** For example, 7 and 9 are valid values of `ALQ121`.
-- `scripts/data_cleaning.Rmd` is the only build. It lists every raw NHANES item in `nhanes_items`, builds each variable under its final name (sections follow `doc/method.md`), checks the result with `stopifnot`, and writes **CSV only**: `data/sjl_dep.csv` (5,064 × 35), `data/sjl_dep_complete.csv` (4,307 complete cases), plus the unadjusted EDA in `results/eda/` (missingness, Table 1, raw ASMD, naive difference). Raw downloads are cached in `data/raw_sjl.csv`; the cache is re-downloaded automatically when an item is added.
+- `scripts/data_cleaning.Rmd` is the only build. It lists every raw NHANES item in `nhanes_items`, builds each variable under its final name (sections follow `doc/method.md`), and writes **CSV only**: `data/sjl_dep.csv` (5,064 × 35), `data/sjl_dep_complete.csv` (4,307 complete cases), plus the unadjusted EDA in `results/eda/` (missingness, Table 1, raw ASMD, naive difference). Raw downloads are cached in `data/raw_sjl.csv`; the cache is re-downloaded automatically when an item is added.
 - Coding: binary variables are 0/1 (1 = yes); multi-level categorical variables are `factor()`s with readable labels (first level = reference), written as text. After `read.csv()`, re-create them with `factor(x, levels = ...)` (levels in `doc/data_description.md` §1). No `.rds` files.
 - Knitting sets the working directory to `scripts/`, so read and write data with `here::here("data", ...)`.
 - Sample: age ≥ 20 (settled: `DMDEDUC2` is asked of 20+ only), MEC-examined (`RIDSTATR == 2`), not pregnant.
@@ -51,6 +51,21 @@ reference/  course PS guide + R template (links to notes/ inside point to files 
 - Bootstrap B = 500, refitting the whole pipeline (OAL selection, weights, estimators) in every replicate. Matching uses the Abadie–Imbens SE; TMLE uses the influence-function SE.
 - `set.seed(931)` for reproducibility.
 - State the identification assumptions explicitly (SITA, positivity, consistency, SUTVA) and argue SITA from subject-matter knowledge. Consider a sensitivity analysis.
+
+## Coding rules
+- **Read `reference/` first.** Before writing a step, check `reference/causal_analysis_guide.md` and
+  `reference/causal_analysis_template.R`. If they have sample code for that step, use the same method
+  and a similar code style (variable names, functions, packages) rather than inventing a new approach.
+- Write clean, simple, readable code: short chunks, one task per chunk, plain base R / the packages
+  already in use, brief comments that say *why*. Prefer a few clear lines over clever or generic code.
+- No defensive checks that add noise: no `stopifnot()`, row-count assertions or input validation
+  unless they guard a real, likely error. Print a short summary (e.g. `table()`, `dim()`) instead.
+- Don't add helpers, options or abstractions that the current step doesn't need.
+- **Respect the user's edits.** The user often edits the scripts between requests. Read the current
+  file first and build on it: never revert or rewrite their changes (names, removed arguments, added
+  chunks) unless asked. If an edit of theirs breaks something, fix only what is broken and say so.
+- **Base R first.** If base R does the job cleanly (`hist()`, `plot()`, `boxplot()`, `matplot()`,
+  `table()`, ...), use it. Use `ggplot2` only when base R would be clumsy.
 
 ## Collaboration
 - `git pull` before starting work. Commit and push directly to `main`; use a feature branch / PR only when asked.
