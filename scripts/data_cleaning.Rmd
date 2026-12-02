@@ -1,5 +1,5 @@
 ---
-title: "Data cleaning: social jetlag and depression (NHANES 2021-2023)"
+title: "Data cleaning"
 output: pdf_document
 ---
 
@@ -21,7 +21,7 @@ knitr::opts_knit$set(root.dir = here::here())
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
 set.seed(931)
 
-data_dir <- here::here("data")             # git-ignored
+data_dir <- here::here("data")             
 res_dir  <- here::here("results", "eda")
 dir.create(data_dir, showWarnings = FALSE)
 dir.create(res_dir, recursive = TRUE, showWarnings = FALSE)
