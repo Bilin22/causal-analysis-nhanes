@@ -10,7 +10,13 @@
 ## Status
 - **Causal question (2026-11-28): social jetlag ≥ 1 h (`sjl_ge1h`) → PHQ-9 depression score (`phq9_score`)**, main analysis = propensity-score methods with PS variable selection. The question is decided; the other candidates (coffee → liver fat, etc.) are not pursued (see git history of `doc/WIP.md`). Full statement in `doc/method.md`.
 - **Analysis plan (2026-12-01):** `doc/method.md` "Causal analysis plan" (Overview + Implementation Steps 0–9). OAL propensity score → IPW (stabilized weights), AIPW, matching and stratification; TMLE + Super Learner as an extension. No benchmark logistic PS, g-computation, trimming or E-value.
-- Keep `doc/WIP.md` as a short, plain-language summary of current progress (question, done, next), not a dated log; rewrite it as things change. Write the question and analysis plan in `doc/method.md` and the data and variable notes in `doc/data_description.md`.
+- **`doc/WIP.md` is the progress summary. Read it at the start of every session.** Update it yourself, without being asked, whenever a script is added or changed, new results show up in `results/`, or any doc (`doc/method.md`, `doc/data_description.md`, this file) changes. It has three sections:
+  1. **Done**: what is finished, with the file that holds it.
+  2. **TODOs**: numbered next steps. Remove items when they are finished.
+  3. **Findings**: what the results show so far (EDA, PS diagnostics, estimates), with key numbers and the `results/` file each comes from. Say clearly when a result is unadjusted and not causal.
+
+  Write it in plain, simple language, using short lists. Rewrite sections as things change; it is not a dated log.
+- Write the question and analysis plan in `doc/method.md` and the data and variable notes in `doc/data_description.md`.
 - Capture changes in scripts and doc.
 
 ## Layout

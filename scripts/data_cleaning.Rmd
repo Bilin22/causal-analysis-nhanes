@@ -1,6 +1,6 @@
 ---
 title: "Data cleaning: social jetlag and depression (NHANES 2021-2023)"
-output: html_document
+output: pdf_document
 ---
 
 Builds `data/sjl_dep.csv`: one row per analytic participant with the treatment, the outcomes and the
