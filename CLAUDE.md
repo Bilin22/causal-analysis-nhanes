@@ -9,6 +9,7 @@
 
 ## Status
 - **Causal question (2026-11-28): social jetlag ≥ 1 h (`sjl_ge1h`) → PHQ-9 depression score (`phq9_score`)**, main analysis = propensity-score methods with PS variable selection. The question is decided; the other candidates (coffee → liver fat, etc.) are not pursued (see git history of `doc/WIP.md`). Full statement in `doc/method.md`.
+- **Analysis plan (2026-12-01):** `doc/method.md` "Causal analysis plan" (Overview + Implementation Steps 0–9). OAL propensity score → IPW (stabilized weights), AIPW, matching and stratification; TMLE + Super Learner as an extension. No benchmark logistic PS, g-computation, trimming or E-value.
 - Keep `doc/WIP.md` as a short, plain-language summary of current progress (question, done, next), not a dated log; rewrite it as things change. Write the question and analysis plan in `doc/method.md` and the data and variable notes in `doc/data_description.md`.
 - Capture changes in scripts and doc.
 
@@ -30,6 +31,7 @@ reference/  course PS guide + R template (links to notes/ inside point to files 
 - Knitting sets the working directory to `scripts/`, so read and write data with `here::here("data", ...)`.
 - Sample: age ≥ 20 (settled: `DMDEDUC2` is asked of 20+ only), MEC-examined (`RIDSTATR == 2`), not pregnant.
 - Don't drop incomplete cases in the build. Subset and handle missing data per question; for example, `income_poverty_ratio` (`pir`) is about 10–15% missing.
+- The SJL analysis keeps the 4,307 complete cases: `scripts/analysis.Rmd` (step 1) writes `data/sjl_dep_complete.csv`. Outputs go to `results/analysis/`.
 
 ## NHANES conventions
 - Survey design: `SDMVPSU`, `SDMVSTRA`, and `WTMEC2YR` (exam weight); **Not used in the SJL → PHQ-9 analysis and not in `sjl_dep.csv`** (group decision 2026-11-29): the estimand is the sample ATE, with no survey-weighted sensitivity check. For analyses that use dietary or caffeine data (both 24-h recalls), use `WTDR2D`.
@@ -38,7 +40,9 @@ reference/  course PS guide + R template (links to notes/ inside point to files 
 - `SEQN` is the respondent ID used for joins (`id` in the saved SJL datasets).
 
 ## Analysis conventions
-- Follow `reference/causal_analysis_guide.md` and `reference/causal_analysis_template.R`: naive estimate → PS model → overlap check → adjustment → balance (`std.diff`, ASMD < 0.1) → ACE with bootstrap or sandwich SEs.
+- Follow `reference/causal_analysis_guide.md` and `reference/causal_analysis_template.R`: naive estimate → PS model → overlap check → adjustment → balance (`std.diff`; ASMD < 0.1 good, < 0.2 acceptable) → ACE with bootstrap or sandwich SEs.
+- PS clipped to [0.01, 0.99]; stabilized IPW weights capped at 10 (report how many).
+- Bootstrap B = 500, refitting the whole pipeline (OAL selection, weights, estimators) in every replicate. Matching uses the Abadie–Imbens SE; TMLE uses the influence-function SE.
 - `set.seed(931)` for reproducibility.
 - State the identification assumptions explicitly (SITA, positivity, consistency, SUTVA) and argue SITA from subject-matter knowledge. Consider a sensitivity analysis.
 

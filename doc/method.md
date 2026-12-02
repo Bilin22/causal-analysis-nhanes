@@ -38,9 +38,7 @@ over?**
 ### Candidate covariates
 
 The dataset is built from 14 NHANES 2021–2023 files. A variable is a candidate covariate if it was measured
-before SJL and plausibly affects SJL, depressive symptoms, or both. The set is deliberately broad: it
-contains likely confounders, variables that may predict only depression, and variables that may predict
-only SJL. Variable selection in the PS step sorts them out. The reference level is listed first.
+before SJL and plausibly affects SJL, depressive symptoms, or both.
 
 **Treatment and outcome**
 - `sjl_ge1h`: binary. 0 = SJL < 1 h (ref), 1 = ≥ 1 h
@@ -82,6 +80,7 @@ only SJL. Variable selection in the PS step sorts them out. The reference level 
 mental-health professional (a consequence of Y). Antidepressant use is not available in the public data
 (limitation).
 
+
 ### Preprocessing
 
 - **Code and output:** `scripts/data_cleaning.Rmd` writes `data/sjl_dep.csv` (5,064 rows × 35 columns: id,
@@ -102,81 +101,127 @@ mental-health professional (a consequence of Y). Antidepressant use is not avail
   working (OCQ383); `full_time` uses OCQ180 and OCQ210.
 - **Missing data:** `income_poverty_ratio` 11.8%, `food_insecure` 6.3%, all others ≤ 1%. 4,307 of 5,064
   participants (85%) have all 30 covariates. The analysis uses these complete cases only.
-- **Survey weights:** not used (decided 2026-11-29). The target is the ACE in the analytic sample.
+- The target is the ACE in the analytic sample, therefore survey weights are omitted.
+- keep the complete cases (4,307) and save as csv (`sjl_dep_complete.csv`) for the analysis (we assume missingness is non-informative, could be a limitation),
 
-### Exploratory findings (unadjusted)
+### Exploratory analysis (unadjusted)
 
-- Largest imbalances (SMD): `work_status` 0.97, `age` 0.93 (treated are 14 years younger), `hours_worked`
-  0.76, `full_time` 0.76, `days_worked_wk` 0.74, `arthritis` 0.42, `cancer` 0.38, `race` 0.37,
-  `cardiovascular_disease` 0.32.
-- The three work-hours variables overlap heavily; variable selection should handle this.
-- Naive difference in mean PHQ-9: +0.65.
+- report missingness
+- build table 1. with complete data, then check balance (ASMD with `std.diff`) for all covariates before any weighting (w = 1).
+- Compute naive difference in mean PHQ-9 in trt and ctrl grps.
 
-## Analysis plan
+## Causal analysis plan
 
-Code: `scripts/analysis.Rmd`, one section per step. Outputs: `results/analysis/`. `set.seed(931)`.
+Code: `scripts/analysis.Rmd`, one section per step. Outputs: `results/analysis/`. `set.seed(931)`
 
-**Overview**
-- **Sample:** complete cases (4,307 of 5,064). This assumes missingness is unrelated to PHQ-9 once the
-  covariates are accounted for; state it as a limitation.
-- **PS model:** outcome-adaptive lasso (OAL), which keeps confounders and outcome predictors and drops
-  variables that predict only treatment. A plain logistic model on all candidates is a benchmark.
-- **Three PS methods:** matching, IPW and doubly robust (AIPW). IPW and AIPW are primary; matching checks
-  that the answer does not depend on the method. G-computation comes free from the AIPW outcome models.
-- **Causal ML check:** TMLE with Super Learner, which replaces the linear models with a small ensemble.
-- Steps 1–4 build and check the PS without looking at any effect estimate.
+---
 
-**Steps**
+### Overview
 
-1. **Load data.** Read `sjl_dep.csv`, re-create the factors, and keep the complete cases. Use the 30
-   candidates as they are (no squared or log terms).
+#### 1. Naive estimate
+- fit an unadjusted linear model, `lm(Y ~ A)`.
 
-2. **Naive estimate.** `lm(phq9_score ~ sjl_ge1h)`. Benchmark only.
+#### 2. Propensity score (PS) model
+- fit the PS model with outcome-adaptive lasso (OAL) for variable selection; clip PS to [0.01, 0.99].
+- check PS overlap in trt vs. ctrl group (histogram, PS range).
+- compute stabilized IPW weights: $sw = A \cdot \frac{P(A=1)}{PS} + (1-A) \cdot \frac{P(A=0)}{1-PS}$
+- plot histogram of stabilized weights, truncate extreme weights at 10 (if any).
+- check covariate balance before and after weighting, visualize with love plot (ASMD < 0.2 is considered balanced).
 
-3. **Fit the PS models.** The outcome is never a predictor. Clip every PS to [0.01, 0.99].
-   - **OAL** (`glmnet`): fit `lm(Y ~ A + scaled X)` to get coefficients β̃; set penalty factors to
-     |β̃|^(−γ); fit a lasso logistic model of A on X over the Shortreed–Ertefaie grid; choose λ by the
-     smallest weighted absolute mean difference (wAMD).
-   - **Benchmark:** logistic regression of A on all candidates.
+#### 3. Estimate ACE (OAL PS)
+- **IPW** with stabilized weights (using `survey`).
+- **Doubly robust estimation (AIPW):** linear outcome models $m_1(X)$, $m_0(X)$ per group,
+  $ACE = \text{mean}\left[ m_1 - m_0 + \frac{A(Y - m_1)}{PS} - \frac{(1-A)(Y - m_0)}{1-PS} \right]$
+- **Matching** (`Matching::Match`): 1:1 nearest neighbour matching on the logit PS, with replacement,
+  caliper = 0.2 SD of the logit PS, bias-adjusted. check balance in the matched sample, report Abadie–Imbens SE.
+- **Stratification** (PS quintiles): ACE = average of the within-quintile mean differences, weighted by stratum size.
+- **(extension) causal ML: Super Learner (SL) + TMLE**, using the complete data and all 30 covariates (no variable selection).
+  - Super Learner: 10-fold cross-validated ensemble of `SL.mean`, `SL.glm`, `SL.glmnet` (lasso), `SL.ranger` (random forest),
+    fitted for the outcome model $E[Y \mid A, X]$ and the PS model $g(X) = P(A = 1 \mid X)$.
+  - TMLE (g-computation with correction):
+    1. initial outcome predictions from SL under A = 1 and A = 0
+    2. clever covariate from the SL PS: $H = \frac{A}{g(X)} - \frac{1-A}{1-g(X)}$
+    3. targeting step: one-parameter fluctuation of the initial predictions along H to remove leftover confounding bias
+    4. ACE = mean of the updated predictions under A = 1 minus A = 0
+  - doubly robust, SE from the influence function.
 
-4. **Check overlap and balance.**
-   - Overlap: PS histograms by group; weight summary (maximum, number above 10).
-   - Balance: ASMD on all 30 covariates (each factor level separately), before and after weighting; love
-     plot with raw, OAL and benchmark.
-   - Pass: ASMD < 0.1 on every covariate OAL keeps. Covariates OAL drops may stay imbalanced; report them.
-   - Fail: return to step 3 and add interactions, splines or transformations to the OAL candidates.
+#### 4. Inference
+- bootstrap SE (B = 500), refitting the full pipeline (OAL, weights, IPW, AIPW, stratification) in each replicate.
+- matching: Abadie–Imbens SE; TMLE: influence-function SE.
+- plot the ACE estimates (forest plot).
 
-5. **Estimate the ACE** with the OAL PS.
-   - **Matching:** 1:1 nearest-neighbour on the PS, with replacement, ATE (`Matching::Match`). Check balance
-     in the matched sample.
-   - **IPW (Hájek), primary:** weight = A/PS + (1 − A)/(1 − PS); ACE = weighted mean Y in treated − weighted
-     mean Y in controls.
-   - **AIPW, primary:** fit a linear outcome model in each arm to get m₁(X) and m₀(X); combine them with the
-     PS in the AIPW formula.
-   - **G-computation (reference):** ACE = mean of m₁(X) − m₀(X).
-   - Also IPW with the benchmark PS, to show what variable selection changes.
+#### 5. Limitations
+- cross-sectional design (reverse causation possible).
+- some behaviours and chronic conditions may be mediators.
+- unmeasured confounding possible (e.g., no antidepressant data).
+- complete case analysis assumes missingness is unrelated to PHQ-9 given covariates (MAR).
+- NHANES survey weights not applied, so the estimate is the in-sample ACE only.
 
-6. **Standard errors and 95% CIs.** Bootstrap the whole pipeline (steps 3 and 5, redoing OAL selection) with
-   B = 500; percentile CIs. Also report the Abadie–Imbens SE for matching and the influence-function SE
-   for AIPW.
 
-7. **TMLE with Super Learner.**
-   - `tmle(Y, A, W = X, Q.SL.library = lib, g.SL.library = lib)` with
-     `lib = c("SL.mean", "SL.glm", "SL.glmnet", "SL.ranger")`.
-   - Report the ACE with its built-in 95% CI and check the overlap of its PS.
+### Implementation Steps
 
-8. **Sensitivity analyses.**
-   - Trim the PS to [0.1, 0.9]. The estimand becomes the overlap population; label it.
-   - E-value for the estimate and its CI limit, with RR ≈ exp(0.91 × ACE / SD(Y)).
+References: **guide** = `reference/causal_analysis_guide.md` (built from the PS case study) and
+`reference/causal_analysis_template.R`; **A4Q3** = the NHEFS assignment code (IPW, matching, DR, bootstrap).
 
-9. **Report.**
-    - Tables: OAL-selected covariates; balance (raw, OAL, benchmark, matched); ACE estimates (naive,
-      matching, IPW, AIPW, g-computation, TMLE, benchmark IPW; each with SE and 95% CI); sensitivity
-      analyses.
-    - Figures: PS overlap, love plot, forest plot of all estimates.
-    - Limitations: cross-sectional data (depression may shift sleep timing); some behaviours and chronic
-      conditions may be mediators; no antidepressant data; weekdays vs weekends instead of workdays vs free
-      days; complete cases only; sample ACE only (no survey design).
+0. **Configuration.** Load the packages (`glmnet`, `survey`, `Matching`, `SuperLearner`, `tmle`, `ranger`,
+   `ggplot2`, `here`). Define the globals at the top: `set.seed(931)`, `out_dir = here("results",
+   "analysis")`, `B = 500`, `ps_clip = c(0.01, 0.99)`, `w_cap = 10`, `asmd_ok = 0.1`, `asmd_max = 0.2`,
+   and `X_vars` (the 30 candidate covariates).
 
-**Packages to install:** `SuperLearner`, `tmle`, `ranger`; optionally `oalasso`, to check the manual OAL
-against the package.
+1. **Load data and EDA.** Read `data/sjl_dep.csv` (5,064 × 35) with `here::here()`. Re-create the factors
+   with the levels in `doc/data_description.md` §0.
+   - Report missingness per covariate (`income_poverty_ratio` 11.8%, `food_insecure` 6.3%, the rest ≤ 1%).
+   - Keep the complete cases (4,307) and write `data/sjl_dep_complete.csv`. The build keeps incomplete
+     cases, so this is done here.
+   - Table 1 by `sjl_ge1h`. Raw ASMD for all 30 covariates with `std.diff(u, A, w = 1)`; factors give one
+     value per level (A4Q3; guide §5.2).
+
+2. **Naive estimate.** `lm(phq9_score ~ sjl_ge1h)`. Benchmark only (guide §2).
+
+3. **PS model (OAL).** Manual `glmnet` code from guide §3.5. The outcome is never a predictor of A.
+   - Build the `model.matrix` of the 30 covariates and standardize it. Get β̃ from `lm(Y ~ A + Xs)`.
+   - Penalty factor = |β̃|^(−γ) over the Shortreed–Ertefaie grid (λₙ = n^e, γ = 2(3 − e)); fit the lasso
+     logistic model of A on Xs; choose the λ with the smallest wAMD.
+   - Clip PS to [0.01, 0.99]. Save the selected covariates and the coefficient path. Optional check
+     against `oalasso::oal()`.
+
+4. **Overlap.** PS histograms by group and the PS range in each group (A4Q3 (1); guide §3.2).
+
+5. **Stabilized weights.** $sw = A \cdot P(A=1)/PS + (1-A) \cdot P(A=0)/(1-PS)$. Plot the histogram, cap at
+   10 with `pmin(sw, 10)`, and report how many were capped (A4Q3 (2); guide §8.1).
+
+6. **Balance.** ASMD for all 30 covariates before (w = 1) and after weighting (capped sw) with `std.diff`;
+   love plot. ASMD < 0.1 is good, < 0.2 is acceptable. If a covariate OAL keeps has ASMD ≥ 0.2, go back
+   to step 3 and add interactions, splines or transformations. Report OAL-dropped covariates that stay
+   imbalanced.
+
+7. **Estimate the ACE** with the OAL PS.
+   - **IPW:** `svyglm(phq9_score ~ sjl_ge1h, design = svydesign(ids = ~1, weights = ~sw))`; the
+     coefficient of `sjl_ge1h` is the ACE (guide §4.3).
+   - **AIPW:** fit `lm(Y ~ X)` in each arm on the OAL-selected covariates, predict m₁ and m₀ for everyone,
+     and plug into the AIPW formula in the overview (same form as `dr.est()` in A4Q3; guide §4.4).
+   - **Matching:** `Match(Y, Tr = A, X = qlogis(PS), M = 1, replace = TRUE, estimand = "ATE",
+     caliper = 0.2, BiasAdjust = TRUE, Z = covariate matrix)`. `Z` makes the bias adjustment use the
+     covariates, not only the PS (A4Q3 (3); guide §4.6). Report `ndrops`: the caliper drops unmatched
+     units, which shifts the estimand slightly. Check balance in the matched sample with
+     `index.treated`, `index.control` and `weights`. Report the Abadie–Imbens SE.
+   - **Stratification:** cut the PS at its quintiles and check that each stratum has both groups.
+     ACE = Σₖ (nₖ/n)(Ȳ₁ₖ − Ȳ₀ₖ). Check balance within each stratum (guide §4.2, §5.3).
+   - **TMLE + Super Learner (extension):** `tmle(Y, A, W = all 30 covariates, Q.SL.library = lib,
+     g.SL.library = lib, V = 10)` with `lib = c("SL.mean", "SL.glm", "SL.glmnet", "SL.ranger")`. Report the
+     ACE with its influence-function SE and 95% CI, and check the overlap of the SL PS.
+
+8. **Inference.**
+   - Bootstrap with B = 500, refitting the whole pipeline in every replicate: OAL selection, clipping,
+     stabilized weights with the cap at 10, then IPW, AIPW and stratification. SE = SD of the replicates;
+     95% CI = estimate ± 1.96 SE, with the percentile CI as a check (A4Q3; guide §6.1).
+   - Matching: Abadie–Imbens SE. TMLE: influence-function SE.
+   - Forest plot of naive, IPW, AIPW, matching, stratification and TMLE, each with its 95% CI.
+
+9. **Report** (save to `results/analysis/`).
+   - Tables: Table 1; missingness; OAL-selected covariates; balance (raw, IPW, matched, by stratum); ACE
+     estimates with SE and 95% CI.
+   - Figures: PS overlap, weight histogram, love plot, forest plot.
+   - Limitations: see Overview §5.
+
+**Packages to install:** `SuperLearner`, `tmle`, `ranger`; optionally `oalasso`, to check the manual OAL.

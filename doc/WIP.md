@@ -15,17 +15,18 @@ methods on NHANES 2021–2023. The full plan is in `doc/method.md`.
 - First look at the data: people with social jetlag are much younger (about 14 years) and more often
   employed than those without it. Before any adjustment, their PHQ-9 is about 0.65 points higher.
   Because age and employment differ so much, this raw gap is not yet a causal answer.
-- Wrote and simplified the analysis plan (`doc/method.md`, "Analysis plan"). We use the 4,307 people with
-  no missing covariates. The outcome-adaptive lasso picks the variables for the propensity score, which is
-  then used for matching, inverse probability weighting and a doubly robust estimator. TMLE with Super
-  Learner (a machine-learning ensemble) checks the answer.
+- Wrote the analysis plan (`doc/method.md`, "Causal analysis plan": an overview plus implementation
+  steps 0–9). We use the 4,307 people with no missing covariates. The outcome-adaptive lasso picks the
+  variables for the propensity score. That score feeds four estimators: weighting (stabilized weights,
+  capped at 10), a doubly robust estimator, matching and stratification. TMLE with Super Learner (a
+  machine-learning ensemble) is an extra check.
 
 ## Next
 1. Install `SuperLearner`, `tmle` and `ranger`.
-2. Write `scripts/analysis.Rmd` following the plan, steps 1–9.
-3. Fit the propensity score (outcome-adaptive lasso, plus a plain logistic benchmark) and check overlap
-   and balance.
-4. Estimate the effect with matching, weighting and the doubly robust estimator; bootstrap the standard
-   errors.
-5. Run TMLE and the sensitivity analyses (trimming, E-value).
-6. Write the report.
+2. Write `scripts/analysis.Rmd` following implementation steps 0–9.
+3. Load the data, save the complete cases, and make Table 1 and the raw balance check.
+4. Fit the propensity score with the outcome-adaptive lasso; check overlap, the weights, and balance.
+5. Estimate the effect with weighting, the doubly robust estimator, matching and stratification;
+   bootstrap the standard errors (500 resamples).
+6. Run TMLE and draw the forest plot of all the estimates.
+7. Write the report.

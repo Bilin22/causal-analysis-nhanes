@@ -41,9 +41,10 @@ cd causal-analysis-nhanes
 R packages:
 ```r
 install.packages(c("nhanesA", "dplyr", "purrr", "tidyr", "here",
-                   "Matching", "survey", "numDeriv"))
-# optional (ML propensity scores in the reference template)
-install.packages(c("lightgbm", "glmnet", "oalasso"))
+                   "Matching", "survey", "numDeriv",
+                   "glmnet", "SuperLearner", "tmle", "ranger", "ggplot2"))
+# optional (check the manual OAL; ML propensity scores in the reference template)
+install.packages(c("oalasso", "lightgbm"))
 ```
 
 ## Data
