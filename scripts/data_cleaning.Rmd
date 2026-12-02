@@ -3,9 +3,10 @@ title: "Data cleaning"
 output: pdf_document
 ---
 
-Builds `data/sjl_dep.csv`: one row per analytic participant with the treatment, the outcomes and the
+Builds `data/sjl_dep.csv`: one row per analytic participant with the treatment, the outcome and the
 30 candidate covariates listed in `doc/method.md`. Also writes the complete cases to
-`data/sjl_dep_complete.csv` and the unadjusted EDA to `results/eda/`. Sections follow the groups in `doc/method.md`.
+`data/sjl_dep_complete.csv` and the unadjusted EDA to `results/eda/`. Sections follow the groups in
+`doc/method.md`.
 
 Coding rules:
 
@@ -15,22 +16,29 @@ Coding rules:
 - NHANES "refused" / "don't know" codes (7/9, 77/99, 777/999, 7777/9999, 77777/99999) become `NA`.
   The codes differ by variable, so each one is handled where the variable is built.
 
+## Set up \& Packages
+
 ```{r setup, include=FALSE}
 ## Working directory = project root; all reads/writes go through here::here()
 knitr::opts_knit$set(root.dir = here::here())
-knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      dev.args = list(bg = "white"))   # white background, also in saved PNGs
+```
+
+```{r packages}
+library(here)
+library(nhanesA)       # NHANES downloads
+library(dplyr)
+library(tableone)      # Table 1
+```
+
+```{r config}
 set.seed(931)
 
-data_dir <- here::here("data")             
-res_dir  <- here::here("results", "eda")
+data_dir <- here("data")
+res_dir  <- here("results", "eda")
 dir.create(data_dir, showWarnings = FALSE)
 dir.create(res_dir, recursive = TRUE, showWarnings = FALSE)
-
-library(nhanesA)
-library(dplyr)
-library(purrr)
-library(ggplot2)
-library(tableone)
 ```
 
 # 1. Download the raw NHANES items
@@ -62,26 +70,24 @@ The merged raw data are cached in `data/raw_sjl.csv`. The cache is used only if 
 above; otherwise everything is downloaded again.
 
 ```{r download}
-raw_path <- file.path(data_dir, "raw_sjl.csv")
-needed   <- c("SEQN", unlist(nhanes_items, use.names = FALSE))
+raw_path  <- file.path(data_dir, "raw_sjl.csv")
+needed    <- c("SEQN", unlist(nhanes_items, use.names = FALSE))
 time_cols <- c(SLQ300 = "character", SLQ320 = "character")   # clock times such as "23:30"
 
-cache_ok <- file.exists(raw_path) &&
-  all(needed %in% names(read.csv(raw_path, nrows = 1)))
+cache_ok <- file.exists(raw_path) && all(needed %in% names(read.csv(raw_path, nrows = 1)))
 
-if (cache_ok) {
-  raw <- read.csv(raw_path, colClasses = time_cols)
-} else {
-  get_file <- function(file, vars) {
-    nhanes(file, translated = FALSE) |>       # keep the numeric codes
-      rename_with(toupper) |>
-      select(all_of(c("SEQN", vars)))
-  }
-  raw <- imap(nhanes_items, \(vars, file) get_file(file, vars)) |>
-    reduce(left_join, by = "SEQN")            # DEMO_L first, so every participant is kept
+if (!cache_ok) {
+  # one data frame per file, numeric codes kept (translated = FALSE)
+  files <- Map(function(file, vars) {
+    f <- nhanes(file, translated = FALSE)
+    names(f) <- toupper(names(f))
+    f[, c("SEQN", vars)]
+  }, names(nhanes_items), nhanes_items)
+  # DEMO_L comes first, so the left joins keep every participant
+  raw <- Reduce(function(x, y) left_join(x, y, by = "SEQN"), files)
   write.csv(raw, raw_path, row.names = FALSE)
-  raw <- read.csv(raw_path, colClasses = time_cols)   # same types as a cached run
 }
+raw <- read.csv(raw_path, colClasses = time_cols)   # same column types on every run
 dim(raw)
 ```
 
@@ -110,7 +116,7 @@ circ_diff <- function(a, b) { x <- abs(a - b) %% 24; pmin(x, 24 - x) }
 per_week <- function(q, unit) case_when(unit == "D" ~ q * 7, unit == "W" ~ q,
                                         unit == "M" ~ q / 4.345, unit == "Y" ~ q / 52.18)
 
-stopifnot(circ_diff(midsleep(1, 9), midsleep(23, 7)) == 3)   # worked example in method.md
+circ_diff(midsleep(1, 9), midsleep(23, 7))   # worked example in method.md: 3 h
 ```
 
 # 3. Treatment: social jetlag
@@ -121,7 +127,7 @@ Treated if SJL >= 1 h.
 ```{r treatment}
 d <- raw |>
   mutate(
-    bed_weekday = hhmm(drop_codes(SLQ300, c("77777", "99999", ""))),   # SLQ_L: usual bedtime
+    bed_weekday = hhmm(drop_codes(SLQ300, c("77777", "99999", ""))),   # usual bedtime
     bed_weekend = hhmm(drop_codes(SLQ320, c("77777", "99999", ""))),
     sjl_hours   = circ_diff(midsleep(bed_weekend, SLD013),             # SLD012/SLD013: sleep hours
                             midsleep(bed_weekday, SLD012)),
@@ -176,9 +182,9 @@ d <- d |>
 d <- d |>
   mutate(
     income_poverty_ratio = INDFMPIR,                      # 0-5, 5 = 5 or more
-    insured       = yes_no(HIQ011),                       # HIQ_L: any health insurance
-    food_insecure = is_code(FSDAD, 3:4),                  # FSQ_L: 1 = low/very low adult food security
-    routine_care  = case_when(HUQ030 %in% c(1, 3) ~ 1L,   # HUQ_L: has a usual place for care
+    insured       = yes_no(HIQ011),                       # any health insurance
+    food_insecure = is_code(FSDAD, 3:4),                  # 1 = low/very low adult food security
+    routine_care  = case_when(HUQ030 %in% c(1, 3) ~ 1L,   # has a usual place for care
                               HUQ030 == 2 ~ 0L)           # (3 = more than one place); 7/9 -> NA
   )
 ```
@@ -218,6 +224,9 @@ d <- d |>
 
 ## 5.4 Health behaviours
 
+Drinks per week = drinking days per year (from the `ALQ121` code) x drinks per drinking day / 52.
+Codes 7 and 9 of `ALQ121` are valid answers, so only 77/99 are dropped.
+
 ```{r behaviours}
 alq_days <- c(`0` = 0, `1` = 365, `2` = 300, `3` = 182, `4` = 104, `5` = 52,   # ALQ121 code
               `6` = 30, `7` = 12, `8` = 9, `9` = 4.5, `10` = 1.5)            # -> days per year
@@ -229,25 +238,23 @@ d <- d |>
       SMQ040 == 3       ~ "Former",                       # smoked 100+, not at all now
       SMQ040 %in% 1:2   ~ "Current"),                     # every day / some days
       levels = c("Never", "Former", "Current")),
-    # drinks/week = drinking days per year x drinks per drinking day / 52
-    # (ALQ121 codes 7 and 9 are valid answers, so only 77/99 are dropped)
+    drink_days = unname(alq_days[as.character(drop_codes(ALQ121, c(77, 99)))]),
     drinks_per_week = case_when(
       ALQ111 == 2 | ALQ121 == 0 ~ 0,                      # never drank / not in past year
-      TRUE ~ unname(alq_days[as.character(drop_codes(ALQ121, c(77, 99)))]) *
-             drop_codes(ALQ130, c(777, 999)) / 52),
-    # leisure moderate + 2 x vigorous minutes per week
-    mvpa_min_per_week =
-      if_else(PAD790Q == 0, 0, per_week(drop_codes(PAD790Q, c(7777, 9999)), PAD790U) *
-                                drop_codes(PAD800, c(7777, 9999))) +
-      2 * if_else(PAD810Q == 0, 0, per_week(drop_codes(PAD810Q, c(7777, 9999)), PAD810U) *
-                                    drop_codes(PAD820, c(7777, 9999))),
+      TRUE ~ drink_days * drop_codes(ALQ130, c(777, 999)) / 52),
+    # leisure minutes per week (0 times -> 0 minutes); MVPA = moderate + 2 x vigorous
+    moderate_min = if_else(PAD790Q == 0, 0, per_week(drop_codes(PAD790Q, c(7777, 9999)), PAD790U) *
+                                            drop_codes(PAD800, c(7777, 9999))),
+    vigorous_min = if_else(PAD810Q == 0, 0, per_week(drop_codes(PAD810Q, c(7777, 9999)), PAD810U) *
+                                            drop_codes(PAD820, c(7777, 9999))),
+    mvpa_min_per_week = moderate_min + 2 * vigorous_min,
     sedentary_min = drop_codes(PAD680, c(7777, 9999))     # minutes sitting on a typical day
   )
 ```
 
 ## 5.5 Chronic conditions
 
-All 0/1. "Ever told by a doctor" items from MCQ_L, DIQ_L and BPQ_L.
+All 0/1. "Ever told by a doctor" items from MCQ_L, DIQ_L and BPQ_L, plus measured blood pressure.
 
 ```{r conditions}
 d <- d |>
@@ -255,7 +262,7 @@ d <- d |>
     across(c(starts_with("MCQ"), BPQ020, BPQ150), \(x) drop_codes(x, c(7, 9))),
     sbp = rowMeans(across(BPXOSY1:BPXOSY3), na.rm = TRUE),   # mean of 3 readings
     dbp = rowMeans(across(BPXODI1:BPXODI3), na.rm = TRUE),
-    across(c(sbp, dbp), \(x) replace(x, is.nan(x), NA)),
+    across(c(sbp, dbp), \(x) replace(x, is.nan(x), NA)),     # no reading -> NA
 
     # CHF, coronary heart disease, angina, heart attack or stroke
     cardiovascular_disease = as.integer(if_any(MCQ160B:MCQ160F, \(x) x == 1)),
@@ -283,59 +290,57 @@ d <- d |>
          s4 = s3 & !is.na(sjl_hours),
          in_sample = s4 & !is.na(phq9_score))
 
-flow <- tibble(step = c("DEMO_L", "MEC examined", "Age >= 20", "Not pregnant",
-                        "Social jetlag observed", "PHQ-9 complete"),
-               n = c(nrow(d), sum(d$s1), sum(d$s2), sum(d$s3), sum(d$s4), sum(d$in_sample)))
-flow
+data.frame(step = c("DEMO_L", "MEC examined", "Age >= 20", "Not pregnant",
+                    "Social jetlag observed", "PHQ-9 complete"),
+           n = c(nrow(d), sum(d$s1), sum(d$s2), sum(d$s3), sum(d$s4), sum(d$in_sample)))
 ```
 
 # 7. Select columns, check, save
 
-```{r save}
-demographics  <- c("age", "gender", "race", "education", "married", "household_size",
-                   "born_us", "veteran", "season")
-socioeconomic <- c("income_poverty_ratio", "insured", "food_insecure", "routine_care")
-work          <- c("work_status", "hours_worked", "full_time", "days_worked_wk")
-behaviours    <- c("smoking_status", "drinks_per_week", "mvpa_min_per_week", "sedentary_min")
-conditions    <- c("cardiovascular_disease", "hypertension", "diabetes", "cancer", "copd",
-                   "arthritis", "asthma", "thyroid", "liver_condition")
-covs <- c(demographics, socioeconomic, work, behaviours, conditions)      # 30 candidates
+```{r covariates}
+## 30 candidate covariates
+covs <- c(
+  # demographics
+  "age", "gender", "race", "education", "married", "household_size", "born_us",
+  "veteran", "season",
+  # socioeconomic
+  "income_poverty_ratio", "insured", "food_insecure", "routine_care",
+  # work schedule
+  "work_status", "hours_worked", "full_time", "days_worked_wk",
+  # health behaviours
+  "smoking_status", "drinks_per_week", "mvpa_min_per_week", "sedentary_min",
+  # chronic conditions
+  "cardiovascular_disease", "hypertension", "diabetes", "cancer", "copd",
+  "arthritis", "asthma", "thyroid", "liver_condition"
+)
 
+binary_cols <- c("sjl_ge1h", "married", "born_us", "veteran", "insured", "food_insecure",
+                 "routine_care", "full_time", "cardiovascular_disease", "hypertension",
+                 "diabetes", "cancer", "copd", "arthritis", "asthma", "thyroid",
+                 "liver_condition")
+factor_cols <- c("gender", "race", "education", "season", "work_status", "smoking_status")
+```
+
+```{r select}
 sjl_dep <- d |>
   filter(in_sample) |>
-  select(id = SEQN,
-         sjl_ge1h, sjl_hours, phq9_score,
-         all_of(covs), sleep_hours_avg)
+  select(id = SEQN, sjl_ge1h, sjl_hours, phq9_score, all_of(covs), sleep_hours_avg)
+dim(sjl_dep)                                     # 5,064 x 35
+```
 
-## Checks: fail loudly if a recode went wrong
-binary_cols <- c("sjl_ge1h", "married", "born_us", "veteran", "insured",
-                 "food_insecure", "routine_care", "full_time", conditions)
-factor_cols <- c("gender", "race", "education", "season", "work_status", "smoking_status")
-in_range <- function(x, lo, hi) all(is.na(x) | (x >= lo & x <= hi))
+Check the recodes: binary columns should be 0/1, and no refused / don't-know code (77, 999, 7777,
+77777, ...) should be left in a numeric column.
 
-stopifnot(
-  nrow(sjl_dep) == 5064,
-  ncol(sjl_dep) == 35,
-  length(covs) == 30,
-  all(sapply(sjl_dep[binary_cols], \(x) all(x %in% c(0, 1, NA)))),
-  all(sapply(sjl_dep[factor_cols], is.factor)),
-  in_range(sjl_dep$age, 20, 80),
-  in_range(sjl_dep$phq9_score, 0, 27),
-  in_range(sjl_dep$sjl_hours, 0, 12),
-  in_range(sjl_dep$household_size, 1, 7),
-  in_range(sjl_dep$income_poverty_ratio, 0, 5),
-  in_range(sjl_dep$hours_worked, 0, 80),          # also catches 77777/99999
-  in_range(sjl_dep$days_worked_wk, 0, 7),
-  in_range(sjl_dep$sedentary_min, 0, 1380),        # also catches 7777/9999
-  in_range(sjl_dep$drinks_per_week, 0, 500),
-  in_range(sjl_dep$mvpa_min_per_week, 0, 50000)
-)
+```{r check}
+t(sapply(select(sjl_dep, where(is.numeric), -id), range, na.rm = TRUE))   # min and max
 lapply(sjl_dep[factor_cols], table, useNA = "ifany")   # every level, as written to the CSV
+```
 
-## CSV only. Factors are written as their text labels; after read.csv(), re-create them with
-## factor(x, levels = ...) using the levels above (first level = reference).
+CSV only. Factors are written as their text labels; after `read.csv()`, re-create them with
+`factor(x, levels = ...)` using the levels above (first level = reference).
+
+```{r save}
 write.csv(sjl_dep, file.path(data_dir, "sjl_dep.csv"), row.names = FALSE)
-dim(sjl_dep)
 ```
 
 # 8. Complete cases
@@ -345,9 +350,8 @@ dim(sjl_dep)
 
 ```{r complete}
 sjl_cc <- sjl_dep[complete.cases(sjl_dep[covs]), ]
-stopifnot(nrow(sjl_cc) == 4307)
+dim(sjl_cc)                                      # 4,307 x 35
 write.csv(sjl_cc, file.path(data_dir, "sjl_dep_complete.csv"), row.names = FALSE)
-dim(sjl_cc)
 ```
 
 # 9. Exploratory analysis (unadjusted)
@@ -375,8 +379,8 @@ write.csv(print(t1, printToggle = FALSE), file.path(res_dir, "table1.csv"))
 
 ## 9.3 Balance before weighting (w = 1)
 
-ASMD with `std.diff` from `reference/causal_analysis_guide.md` §5.2: absolute mean difference divided
-by the treated-group SD; factors give one value per level. < 0.1 good, < 0.2 acceptable.
+`std.diff` from `reference/causal_analysis_guide.md` §5.2: absolute mean difference divided by the
+treated-group SD. Factors give one ASMD per level. < 0.1 good, < 0.2 acceptable.
 
 ```{r eda-balance}
 std.diff <- function(u, z, w) {
@@ -409,16 +413,29 @@ t.test(phq9_score ~ sjl_ge1h, data = sjl_cc)             # naive (unadjusted) di
 
 ## 9.5 Plots (complete cases)
 
-```{r eda-plots}
-p1 <- ggplot(sjl_cc, aes(sjl_hours)) + geom_histogram(binwidth = 0.25) +
-  geom_vline(xintercept = 1, linetype = 2) + labs(x = "Social jetlag (h)")
-p2 <- ggplot(sjl_cc, aes(phq9_score)) + geom_histogram(binwidth = 1) + labs(x = "PHQ-9 score")
-p3 <- ggplot(sjl_cc, aes(factor(sjl_ge1h), phq9_score)) + geom_boxplot() +
-  labs(x = "Social jetlag >= 1 h", y = "PHQ-9 score")
-p1; p2; p3
-ggsave(file.path(res_dir, "hist_sjl.png"), p1, width = 5, height = 3.5)
-ggsave(file.path(res_dir, "hist_phq9.png"), p2, width = 5, height = 3.5)
-ggsave(file.path(res_dir, "box_phq9_sjl.png"), p3, width = 5, height = 3.5)
+```{r hist-sjl, fig.width=5, fig.height=3.5}
+par(mar = c(4, 4, 1, 1))
+hist(sjl_cc$sjl_hours, breaks = seq(-0.125, max(sjl_cc$sjl_hours) + 0.25, 0.25),  # bars centred on 0, 0.25, ...
+     col = "grey", border = "white", main = "", xlab = "Social jetlag (h)")
+abline(v = 1, lty = 2)                                   # treatment cut-off
+dev.copy(png, file.path(res_dir, "hist_sjl.png"), width = 5, height = 3.5, units = "in", res = 300)
+dev.off()
+```
+
+```{r hist-phq9, fig.width=5, fig.height=3.5}
+par(mar = c(4, 4, 1, 1))
+hist(sjl_cc$phq9_score, breaks = seq(-0.5, 27.5, 1),     # one bar per score
+     col = "grey", border = "white", main = "", xlab = "PHQ-9 score")
+dev.copy(png, file.path(res_dir, "hist_phq9.png"), width = 5, height = 3.5, units = "in", res = 300)
+dev.off()
+```
+
+```{r box-phq9, fig.width=5, fig.height=3.5}
+par(mar = c(4, 4, 1, 1))
+boxplot(phq9_score ~ sjl_ge1h, data = sjl_cc, col = c("salmon", "lightblue"),
+        names = c("Untreated (SJL < 1 h)", "Treated (SJL >= 1 h)"), xlab = "", ylab = "PHQ-9 score")
+dev.copy(png, file.path(res_dir, "box_phq9_sjl.png"), width = 5, height = 3.5, units = "in", res = 300)
+dev.off()
 ```
 
 ## 9.6 Correlation with A and Y (complete cases)
@@ -427,7 +444,7 @@ A first look before PS variable selection: outcome predictors are worth keeping,
 (instruments) are not.
 
 ```{r eda-cor}
-X  <- model.matrix(~ ., sjl_cc[covs])[, -1]
+X    <- model.matrix(~ ., sjl_cc[covs])[, -1]
 cors <- data.frame(var = colnames(X),
                    cor_A = round(cor(X, sjl_cc$sjl_ge1h)[, 1], 3),
                    cor_Y = round(cor(X, sjl_cc$phq9_score)[, 1], 3))

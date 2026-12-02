@@ -93,7 +93,7 @@ cd causal-analysis-nhanes
 
 R packages:
 ```r
-install.packages(c("nhanesA", "dplyr", "purrr", "here", "tableone",
+install.packages(c("nhanesA", "dplyr", "here", "tableone",
                    "oalasso", "survey", "Matching",
                    "glmnet", "SuperLearner", "tmle", "ranger", "ggplot2"))
 ```

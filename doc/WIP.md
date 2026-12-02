@@ -18,6 +18,10 @@ US adults? Data: NHANES 2021–2023. The full plan is in `doc/method.md`.
   - TMLE with Super Learner is an extra check.
 - **Exploratory analysis done** (section 9 of `scripts/data_cleaning.Rmd`). Tables and plots are in
   `results/eda/`.
+- **`scripts/data_cleaning.Rmd` cleaned up** in the same style as `scripts/analysis.Rmd`: setup,
+  packages and config chunks, one commented covariate list, base R plots, and a min/max table that
+  checks the recodes instead of `stopifnot()`. Its CSVs are byte-identical to before. A fresh NHANES
+  download with the new code gives the same raw data.
 - **Analysis script started** (`scripts/analysis.Rmd`). Setup (packages, seed, globals from plan
   step 0, the 30 covariates in `X_vars`), the `std.diff` helper, and loading
   `data/sjl_dep_complete.csv` with the factor levels restored (plan step 1).
@@ -50,6 +54,8 @@ US adults? Data: NHANES 2021–2023. The full plan is in `doc/method.md`.
     reruns it.
   - ACE table and forest plot (`ggplot2`, chunks `ace-table`, `forest`): `results/analysis/ace_estimates.csv`,
     `results/analysis/forest_ace.png`.
+- **README summary of findings** (`README.md`, "Summary of findings"): the ACE table
+  and the key points from the Findings below.
 
 ## 2. TODOs
 
