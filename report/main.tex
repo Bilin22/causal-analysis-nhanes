@@ -1,0 +1,59 @@
+\pdfminorversion=7
+\documentclass[12pt,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{libertine}
+\usepackage[top=0.8in,bottom=0.8in,left=0.7in,right=0.7in]{geometry}
+\usepackage[parfill]{parskip}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,subcaption,float,booktabs}
+\usepackage{pdfpages}
+\usepackage{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+\bibliographystyle{apalike}
+
+% Compact title
+\makeatletter
+\def\@maketitle{\noindent{\Large\bfseries\@title\par}\vspace{4pt}\hrule\vspace{6pt}
+  \noindent\@author\\ \@date\par}
+\makeatother
+
+% Attach rmarkdown/<name>.pdf (skipped if missing)
+\newcommand{\attachRmd}[1]{\IfFileExists{rmarkdown/#1.pdf}{\includepdf[pages=-]{rmarkdown/#1.pdf}}{}}
+
+\title{The Causal Effect of Social Jetlag on Depression among US Adults:\\
+  A Propensity Score Analysis of NHANES 2021--2023}
+\author{Member One, Member Two}
+\date{STAT 931 Final Project}
+
+\begin{document}
+\maketitle
+
+\section{Introduction \& Dataset Description}
+
+\section{Assumptions}
+
+\section{Methods}
+
+\subsection{Data Cleaning and Preprocessing}
+
+\subsection{Causal Analysis Methods}
+
+\subsection{Inference}
+
+\section{Results}
+
+\section{Discussion}
+
+\section{Contribution of Each Group Member}
+
+\clearpage
+\nocite{*}  % lists every entry in references.bib; delete once you cite in the text
+\bibliography{references}
+
+\attachRmd{data_cleaning}
+\attachRmd{analysis}
+
+\end{document}
