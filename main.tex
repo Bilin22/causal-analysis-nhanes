@@ -11,6 +11,7 @@
 \usepackage{natbib}
 \usepackage[colorlinks=false]{hyperref}
 \usepackage{placeins}
+\usepackage{float}
 
 \graphicspath{{figures/}}
 \bibliographystyle{apalike}
@@ -24,8 +25,7 @@
 % Attach rmarkdown/<name>.pdf (skipped if missing)
 \newcommand{\attachRmd}[1]{\IfFileExists{rmarkdown/#1.pdf}{\includepdf[pages=-]{rmarkdown/#1.pdf}}{}}
 
-\title{The Causal Effect of Social Jetlag on Depression among US Adults:\\
-  A Propensity Score Analysis of NHANES 2021--2023}
+\title{The Causal Effect of Social Jetlag on Depression among US Adults in NHANES Sample: A Propensity Score Analysis}
 \author{Bilin Nong and Yunqian Liu}
 \date{STAT 931 Final Project}
 
@@ -33,167 +33,74 @@
 \maketitle
 
 % background
-% causal question 
-% dataset chosen
-% 
+% causal question
+% dataset description
+% trt, outcome
+% inclusion of covariates
 
-\section{Introduction and Dataset Description}
+\section{Introduction and Causal Question}
 
-Social jetlag (SJL) is the difference in sleep timing
-between workdays and free days \citep{wittmann2006}.
-People may have different sleep schedules on weekdays
-and weekends because of work, school, and other daily
-activities. Irregular sleep timing may also be related
-to depressive symptoms. However, people with and without social jetlag may
-differ in age, work status, income, lifestyle, and
-health conditions. These factors may affect both
-social jetlag and depressive symptoms. Therefore,
-a simple comparison between the two groups may give
-a biased estimate of the causal effect. 
+Many people keep different sleep schedules on workdays and free days.
+On workdays, the alarm clock and the start of work or school fix the time
+of waking, while on free days people tend to sleep later. Social jetlag
+(SJL) was proposed to measure the shift in sleep timing between workdays and free days \citep{wittmann2006}. Several studies have examined SJL as a possible risk factor for depression, but the evidence is not consistent. A review of studies in young people found mixed results \citep{henderson2019}, a
+meta-analysis of 25 observational studies reported a positive but very
+small correlation between SJL and depressive symptoms \citep{gao2025}, and a meta-analysis in young people found higher odds of depressive symptoms for SJL of at least 2 hours but not for SJL of 1 to 2 hours \citep{sun2025}. Most of this evidence comes from cross-sectional studies that report associations. In addition, people with and without SJL may differ in factors that can affect both sleep timing and mood. A crude comparison of the two groups may therefore yield a
+biased estimate of the causal effect.
 
-Our research question is: what is the average causal effect of experiencing
-social jetlag of at least one hour, compared with
-less than one hour, on depressive symptoms among
-adults?
+In this project, we defined the following causal question: What is the average causal effect of having at least 1 hour of social jetlag on depressive symptoms among US adults in NHANES analytic sample? We used data from the August 2021--August 2023 cycle of the National Health and Nutrition Examination Survey (NHANES) \citep{terry2024}. NHANES is a
+cross-sectional national survey that combines a household interview with a physical examination in a mobile examination center. Our analytic sample includes 4307 non-pregnant adults aged above 20 who have complete survey data. As we did not use the survey weights, our causal estimand
+is the effect within the NHANES analytic sample.
 
-In this project, we use several causal inference
-methods to estimate this effect. We also compare
-the results before and after adjusting for
-potential confounders.
+The treatment was based on SJL, which we computed as the difference in
+mid-sleep time between workdays and free days \citep{wittmann2006}. We
+defined the binary treatment as $A := 1$ if SJL was at least 1 hour and
+$A := 0$ otherwise. This cutoff is the lower bound of the ``low SJL''
+category used in prior work \citep{sun2025}. The outcome $Y$ was the total
+score on the Patient Health Questionnaire-9 (PHQ-9). The score ranges from
+0 to 27, higher scores indicate more severe depressive symptoms
+\citep{kroenke2001}. We selected 30 candidate covariates by the disjunctive
+cause criterion \citep{vanderweele2019}. That is, we included each
+available variable that may affect SJL, the PHQ-9 score or both, and is unlikely to be a result of SJL (Table~\ref{tab:covariates}).
 
-\subsection{Dataset}
+The rest of the report is organized as follows. Section~2 defines the causal estimand and the assumptions needed to identify it. Section~3
+describes data preprocessing steps and the propensity score based methods we used for estimating the causal effect. Section~4 presents the results, and Section~5 discusses the findings and their limitations.
 
-We use data from the August 2021-August 2023 cycle
-of the National Health and Nutrition Examination
-Survey (NHANES). NHANES collects information on
-demographics, socioeconomic status, sleep, mental
-health, health behaviors, and chronic conditions.
-We combine 14 NHANES files using the unique
-participant ID (SEQN), resulting in an initial
-sample of 11,933 participants.
-
-\textbf{Inclusion criteria.}
-Participants are included in the study if they meet
-the following criteria:
-\begin{enumerate}
-    \item Aged 20 years or older;
-    \item Completed the Mobile Examination Center
-    (MEC) examination;
-    \item Not identified as pregnant;
-    \item Had sufficient sleep information to
-    calculate social jetlag;
-    \item Had complete responses to all nine
-    PHQ-9 questions.
-\end{enumerate}
-
-After applying these criteria, 5,064 participants
-remain. We then exclude 757 participants with
-missing covariates and conduct a complete-case
-analysis. The final analytical sample consists of
-4,307 participants.
-\subsection{Treatment}
-
-Our treatment variable is social jetlag (SJL). We first calculate the mid-sleep time using
-bedtime and sleep duration: \(MS= \left( \text{Bedtime}+ \frac{\text{Sleep duration}}{2} \right)\bmod 24.\) Let $MS_{WD,i}$ and $MS_{WE,i}$ be the mid-sleep
-times on weekdays and weekends for participant
-$i$, respectively. We calculate the difference as \(d_i=|MS_{WE,i}-MS_{WD,i}|.\)
-
-Since clock time repeats every 24 hours,
-social jetlag is defined as \(SJL_i=\min(d_i,24-d_i).\)
-
-For example, suppose a person sleeps from
-11 PM to 6 AM on weekdays and from
-1 AM to 10 AM on weekends. The corresponding mid-sleep times are
-2:30 AM and 5:30 AM. Therefore, the social
-jetlag is 3 hours. We define the binary treatment variable as
-
-\[
-A_i=
-\begin{cases}
-1, & SJL_i\geq 1\text{ hour},\\
-0, & SJL_i<1\text{ hour}.
-\end{cases}
-\]
-
-Participants with $A_i=1$ are in the treated
-group, while participants with $A_i=0$
-are in the control group.
-
-\subsection{Outcome}
-
-Our outcome is the Patient Health
-Questionnaire-9 (PHQ-9) score, which measures
-the severity of depressive symptoms. The questionnaire contains nine questions,
-and each question is scored from 0 to 3. The total score for participant $i$ is \(Y_i=\sum_{j=1}^{9}Y_{ij}, \qquad Y_{ij}\in\{0,1,2,3\}.\) The PHQ-9 score ranges from 0 to 27.
-A higher score indicates more severe
-depressive symptoms. We exclude participants with missing
-responses to any of the nine questions.
-
-\subsection{Covariates}
-
-We consider 30 candidate covariates that
-may be related to social jetlag or
-depressive symptoms. The covariates are divided into five groups,
-as shown in Table~\ref{tab:covariates}.
-
-\begin{table}[!htbp]
+\begin{table}[H]
 \centering
-\caption{Candidate covariates}
+\caption{Initial candidate covariates (30 variables in five groups), included by the disjunctive cause criterion before variable selection for
+the propensity score model.}
 \label{tab:covariates}
-
-\begin{tabular}{
-p{0.23\textwidth}
-p{0.67\textwidth}
-}
-
+\begin{tabular}{p{0.25\textwidth}p{0.6\textwidth}}
 \toprule
-Category & Covariates\\
+Group & Covariates\\
 \midrule
-
-Demographics
-&
-Age, gender, race/ethnicity, education,
-marital status, household size, country
-of birth, veteran status, examination season.
-\\
-\addlinespace Socioeconomic factors
-&
-Income-to-poverty ratio, health insurance,
-food insecurity, usual place of healthcare.
-\\
-\addlinespace Work schedule
-&
-Work status, hours worked, full-time
-employment, days worked per week.
-\\
-\addlinespace Health behaviors
-&
-Smoking status, alcohol consumption,
-physical activity, sedentary time.
-\\
-\addlinespace Chronic conditions
-&
-Cardiovascular disease, hypertension,
-diabetes, cancer, COPD, arthritis,
-asthma, thyroid disease, liver conditions.
-\\
-
+Demographics & Age, gender, race/ethnicity, education, marital status,
+household size, country of birth, veteran status, examination season.\\
+\addlinespace
+Socioeconomic factors & Income-to-poverty ratio, health insurance, food
+insecurity, usual place of health care.\\
+\addlinespace
+Work schedule & Work status, hours worked, full-time employment, days
+worked per week.\\
+\addlinespace
+Health behaviors & Smoking status, alcohol use, physical activity,
+sedentary time.\\
+\addlinespace
+Chronic conditions & Cardiovascular disease, hypertension, diabetes,
+cancer, chronic obstructive pulmonary disease, arthritis, asthma, thyroid
+disease, liver condition.\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-We do not include average sleep duration
-in the adjustment set because it may be
-a mediator between social jetlag and
-depressive symptoms. However, since the data are cross-sectional,
-we cannot be sure that all the covariates
-occurred before the exposure.
 
-% ==================================================
-% 2. Assumptions
-% ==================================================
 
-\section{Assumptions}
+\section{Assumptions and Causal Estimand}
+
+
+
+
 
 \subsection{Potential Outcomes and ACE}
 

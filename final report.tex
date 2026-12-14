@@ -143,7 +143,7 @@ are in the control group.
 Our outcome is the Patient Health
 Questionnaire-9 (PHQ-9) score, which measures
 the severity of depressive symptoms. The questionnaire contains nine questions,
-and each question is scored from 0 to 3. The total score for participant $i$ is \(Y_i=\sum_{j=1}^{9}Y_{ij}, \qquad Y_{ij}\in\{0,1,2,3\}.\) The PHQ-9 score ranges from 0 to 27.
+and each question is scored from 0 to 3. The total score for participant $i$ is \(Y_i=\sum_{j=1}^{9}Y_{ij}, Y_{ij}\in\{0,1,2,3\}.\) The PHQ-9 score ranges from 0 to 27.
 A higher score indicates more severe
 depressive symptoms. We exclude participants with missing
 responses to any of the nine questions.
@@ -217,15 +217,8 @@ occurred before the exposure.
 \subsection{Potential Outcomes and ACE}
 
 Let $Y_i(1)$ and $Y_i(0)$ be the potential
-outcomes for participant $i$. $Y_i(1)$ is the PHQ-9 score if the participant
-experiences social jetlag of at least one hour. $Y_i(0)$ is the PHQ-9 score if the same
-participant experiences social jetlag
-of less than one hour. The observed outcome is \(Y_i=A_iY_i(1)+(1-A_i)Y_i(0).\)
-
-The individual causal effect is \(Y_i(1)-Y_i(0).\)
-
-However, we can only observe one potential
-outcome for each participant. Our parameter of interest is the average
+outcomes for participant $i$. $Y_i(1)$ is the PHQ-9 score if the participant experiences social jetlag of at least one hour. $Y_i(0)$ is the PHQ-9 score if the same participant experiences social jetlag
+of less than one hour. The observed outcome is \(Y_i=A_iY_i(1)+(1-A_i)Y_i(0).\) The individual causal effect is \(Y_i(1)-Y_i(0).\) However, we can only observe one potential outcome for each participant. Our parameter of interest is the average
 causal effect (ACE): \(\tau=E[Y(1)-Y(0)].\) A positive value of $\tau$ means that
 social jetlag of at least one hour increases
 the average PHQ-9 score, if the causal
@@ -269,13 +262,10 @@ condition.
 
 \subsection{Identification of the ACE}
 
-Under the above assumptions, for $a\in\{0,1\}$, we have \(E[Y(a)]=E_X\{E[Y(a)\mid X]\}=E_X\{E[Y(a)\mid A=a,X]\}=E_X\{E[Y\mid A=a,X]\}.\)
+Under the above assumptions, for $a\in\{0,1\}$, we have \(E[Y(a)]=E_X\{E[Y(a)\mid X]\}=E_X\{E[Y(a)\mid A=a,X]\}=E_X\{E[Y\mid A=a,X]\}.\) The second equality follows from conditional exchangeability, and the third equality follows from consistency. 
 
-The second equality follows from conditional
-exchangeability, and the third equality
-follows from consistency. Therefore, \(\tau= E_X\left[ E(Y\mid A=1,X)- E(Y\mid A=0,X) \right].\) This allows us to estimate the ACE using
-the observed data. However, conditional exchangeability and
-consistency cannot be fully checked using
+Therefore, \(\tau= E_X\left[ E(Y\mid A=1,X)- E(Y\mid A=0,X) \right].\) This allows us to estimate the ACE using
+the observed data. However, conditional exchangeability and consistency cannot be fully checked using
 our dataset.
 
 % ==================================================
@@ -406,16 +396,12 @@ A_i\log e(X_i)
 \right].
 \]
 
-We consider different tuning parameters: \(\lambda_n=n^\delta, \qquad \gamma=2(3-\delta).\)
-
-The tuning parameters are selected
+We consider different tuning parameters: \(\lambda_n=n^\delta, \gamma=2(3-\delta).\) The tuning parameters are selected
 by minimizing the weighted absolute
 mean difference (wAMD). The outcome is used to calculate
 the penalty weights, but it is not
 included as a predictor in the
-propensity score model. Finally, we obtain \(\hat e_i=\hat P(A_i=1\mid X_i).\)
-
-We use the OAL propensity scores
+propensity score model. Finally, we obtain \(\hat e_i=\hat P(A_i=1\mid X_i).\) We use the OAL propensity scores
 for IPW, matching, stratification,
 and AIPW.
 
@@ -468,14 +454,9 @@ $i$ and $j$ is \(d(i,j)=|L_i-L_j|.\)
 For each participant, we find a
 participant in the opposite
 treatment group with the closest
-logit propensity score. We use a caliper of 0.2 standard
-deviations of the logit propensity
-score. Participants without a suitable
-match within the caliper are
-excluded. Let $\hat Y_i(1)$ and $\hat Y_i(0)$
-be the observed or estimated
-potential outcomes obtained from
-matching. The matching estimator has the form
+logit propensity score. We use a caliper of 0.2 standard deviations of the logit propensity score. Participants without a suitable match within the caliper are
+excluded. Let $\hat Y_i(1)$ and $\hat Y_i(0)$ be the observed or estimated
+potential outcomes obtained from matching. The matching estimator has the form
 
 \[
 \hat\tau_{\mathrm{match}}
@@ -528,9 +509,7 @@ Weighting (AIPW)}
 
 AIPW combines the propensity score
 model and the outcome regression
-model. Let \(e(X)=P(A=1\mid X)\)
-
-and \(m_a(X)=E(Y\mid A=a,X), \qquad a\in\{0,1\}.\)
+model. Let \(e(X)=P(A=1\mid X)\) and \(m_a(X)=E(Y\mid A=a,X), \a\in\{0,1\}.\)
 
 We use OAL to estimate the
 propensity scores. We also fit separate linear
@@ -576,9 +555,7 @@ Maximum Likelihood Estimation (TMLE)}
 For TMLE, we use Super Learner
 to estimate both the outcome
 regression and propensity score
-models. We define \(Q(A,X)=E(Y\mid A,X)\)
-
-and \(g(X)=P(A=1\mid X).\)
+models. We define \(Q(A,X)=E(Y\mid A,X)\) and \(g(X)=P(A=1\mid X).\)
 
 \textbf{Step 1: Super Learner.} Super Learner combines predictions
 from different models. In our analysis, we use four learners:
@@ -591,12 +568,12 @@ from different models. In our analysis, we use four learners:
 \end{itemize}
 
 All 30 candidate covariates are
-included in the models. The Super Learner prediction is \(\hat f_{\mathrm{SL}}(X) = \sum_{l=1}^{L} \alpha_l\hat f_l(X),\) where \(\alpha_l\geq0, \qquad \sum_{l=1}^{L}\alpha_l=1.\) The weights are selected using
+included in the models. The Super Learner prediction is \(\hat f_{\mathrm{SL}}(X) = \sum_{l=1}^{L} \alpha_l\hat f_l(X),\) where \(\alpha_l\geq0,\sum_{l=1}^{L}\alpha_l=1.\) The weights are selected using
 cross-validation to minimize
 the prediction error. We use five-fold cross-fitting. For each fold, we train the
 models using the other four folds
 and make predictions for the
-participants in the held-out fold. This helps reduce overfitting. After cross-fitting, we obtain \(\hat Q(1,X_i),\quad \hat Q(0,X_i),\quad \hat g(X_i).\)
+participants in the held-out fold. This helps reduce overfitting. After cross-fitting, we obtain \(\hat Q(1,X_i), \hat Q(0,X_i), \hat g(X_i).\)
 
 The estimated propensity scores
 are restricted to $[0.01,0.99]$.
@@ -869,13 +846,13 @@ partly explained by confounding.
 After coding the categorical
 variables, the 30 candidate
 covariates give 40 model-matrix
-columns. The selected tuning parameters are \(\delta=-10, \qquad \gamma=26, \qquad \lambda_n=n^{-10}.\) The selected OAL model has a
+columns. The selected tuning parameters are \(\delta=-10, \gamma=26,\lambda_n=n^{-10}.\) The selected OAL model has a
 wAMD of approximately 0.201. The OAL output reports that
 34 out of 40 candidate terms
 are retained. The six terms reported as excluded
 are Mexican American ethnicity,
 high school/GED education,
-May--October examination season,
+May-October examination season,
 usual place of healthcare,
 hours worked, and cancer. These terms have relatively
 small estimated associations
@@ -1249,10 +1226,10 @@ Longitudinal data could clarify temporal order. Future work could examine contin
 
 \section{Contribution of Each Group Member}
 
-\textbf{Yunqian Liu:}
+\textbf{Bilin Nong:}
 [Describe actual contributions.]
 
-\textbf{Member Two:}
+\textbf{Yunqian Liu:}
 [Describe actual contributions.]
 
 \textbf{Both group members:}
