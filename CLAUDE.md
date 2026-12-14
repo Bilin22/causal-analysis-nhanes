@@ -88,5 +88,5 @@ Before finalizing any table in a report, check every number against the correspo
 
 ## Collaboration
 - `git pull` before starting work. Commit and push directly to `main`; use a feature branch / PR only when asked.
-- Never commit data (`*.rds`, `*.csv`, `*.xpt`) or knitted outputs from `scripts/`.
+- Never commit data (`*.rds`, `*.csv`, `*.xpt`) or knitted HTML from `scripts/`. Do commit the knitted PDFs in `scripts/` (`analysis.pdf`, `data_cleaning.pdf`) after re-knitting.
 - Keep code runnable top to bottom from a fresh clone.

@@ -117,7 +117,7 @@ The data are public NHANES files downloaded with `nhanesA`, and they are **not t
 
    Example: `feat: add IPW estimate of PA effect on log CRP`
 4. Push to `main` right after committing, so teammates pull the latest version.
-5. Never commit data (`*.rds`, `*.csv`, `*.xpt`) or knitted outputs from `scripts/` (`.html`, `.pdf`). `.gitignore` covers these, but check `git status` before committing.
+5. Never commit data (`*.rds`, `*.csv`, `*.xpt`) or knitted HTML from `scripts/`. The knitted PDFs in `scripts/` are tracked: commit them after re-knitting. `.gitignore` covers the rest, but check `git status` before committing.
 6. Keep the code runnable top to bottom from a fresh clone.
 
 ```bash
