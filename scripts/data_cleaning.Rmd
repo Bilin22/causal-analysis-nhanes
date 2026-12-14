@@ -1,20 +1,15 @@
 ---
 title: "Data cleaning"
-output: pdf_document
+output:
+  pdf_document:
+    highlight: tango
+geometry: margin=0.8in
+fontsize: 10pt
+header-includes:
+  - \usepackage{etoolbox}
+  - \AtBeginEnvironment{Shaded}{\footnotesize}
+  - \AtBeginEnvironment{verbatim}{\footnotesize}
 ---
-
-Builds `data/sjl_dep.csv`: one row per analytic participant with the treatment, the outcome and the
-30 candidate covariates listed in `doc/method.md`. Also writes the complete cases to
-`data/sjl_dep_complete.csv` and the unadjusted EDA to `results/eda/`. Sections follow the groups in
-`doc/method.md`.
-
-Coding rules:
-
-- **Binary** variables are 0/1 integers (1 = yes); the column name says what 1 means.
-- **Multi-level categorical** variables are `factor()`s with readable labels; the first level is the
-  reference. The CSV stores the labels as text.
-- NHANES "refused" / "don't know" codes (7/9, 77/99, 777/999, 7777/9999, 77777/99999) become `NA`.
-  The codes differ by variable, so each one is handled where the variable is built.
 
 ## Set up \& Packages
 
@@ -22,14 +17,15 @@ Coding rules:
 ## Working directory = project root; all reads/writes go through here::here()
 knitr::opts_knit$set(root.dir = here::here())
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
-                      dev.args = list(bg = "white"))   # white background, also in saved PNGs
+                      dev.args = list(bg = "white"),
+                      R.options = list(width = 100))   # wider printouts with the smaller font
 ```
 
 ```{r packages}
 library(here)
-library(nhanesA)       # NHANES downloads
+library(nhanesA)
 library(dplyr)
-library(tableone)      # Table 1
+library(tableone)
 ```
 
 ```{r config}
@@ -62,17 +58,16 @@ nhanes_items <- list(
              "MCQ160L", "MCQ160M", "MCQ160P", "MCQ220"),
   DIQ_L  = c("DIQ010"),
   BPQ_L  = c("BPQ020", "BPQ150"),
-  BPXO_L = c(paste0("BPXOSY", 1:3), paste0("BPXODI", 1:3))   # measured blood pressure
+  BPXO_L = c(paste0("BPXOSY", 1:3), paste0("BPXODI", 1:3))
 )
 ```
 
-The merged raw data are cached in `data/raw_sjl.csv`. The cache is used only if it holds every item
-above; otherwise everything is downloaded again.
+The merged raw data are cached in `data/raw_sjl.csv`
 
 ```{r download}
 raw_path  <- file.path(data_dir, "raw_sjl.csv")
 needed    <- c("SEQN", unlist(nhanes_items, use.names = FALSE))
-time_cols <- c(SLQ300 = "character", SLQ320 = "character")   # clock times such as "23:30"
+time_cols <- c(SLQ300 = "character", SLQ320 = "character")   # clock times
 
 cache_ok <- file.exists(raw_path) && all(needed %in% names(read.csv(raw_path, nrows = 1)))
 
@@ -83,11 +78,11 @@ if (!cache_ok) {
     names(f) <- toupper(names(f))
     f[, c("SEQN", vars)]
   }, names(nhanes_items), nhanes_items)
-  # DEMO_L comes first, so the left joins keep every participant
+  # DEMO_L comes first, the left joins keep every participant
   raw <- Reduce(function(x, y) left_join(x, y, by = "SEQN"), files)
   write.csv(raw, raw_path, row.names = FALSE)
 }
-raw <- read.csv(raw_path, colClasses = time_cols)   # same column types on every run
+raw <- read.csv(raw_path, colClasses = time_cols)
 dim(raw)
 ```
 
@@ -106,47 +101,46 @@ is_code <- function(x, codes) if_else(is.na(x), NA_integer_, as.integer(x %in% c
 # Clock time "HH:MM" -> hours after midnight
 hhmm <- function(s) as.numeric(substr(s, 1, 2)) + as.numeric(substr(s, 4, 5)) / 60
 
-# Mid-sleep = bedtime + half the sleep duration, on the 24-h clock
+# Mid-sleep = bedtime + half the sleep duration on the 24-h clock
 midsleep <- function(bedtime, hours) (bedtime + hours / 2) %% 24
 
-# Smallest distance between two clock times (e.g. 23:00 and 01:00 are 2 h apart)
+# Smallest distance between two clock times
 circ_diff <- function(a, b) { x <- abs(a - b) %% 24; pmin(x, 24 - x) }
 
-# Activity frequency (count per day/week/month/year) -> times per week
+# Activity frequency(times per week)
 per_week <- function(q, unit) case_when(unit == "D" ~ q * 7, unit == "W" ~ q,
                                         unit == "M" ~ q / 4.345, unit == "Y" ~ q / 52.18)
-
-circ_diff(midsleep(1, 9), midsleep(23, 7))   # worked example in method.md: 3 h
 ```
 
 # 3. Treatment: social jetlag
 
-SJL = |weekend mid-sleep - weekday mid-sleep| on the 24-h clock (Wittmann et al. 2006).
+SJL = |weekend mid-sleep - weekday mid-sleep| on the 24-h clock
 Treated if SJL >= 1 h.
 
 ```{r treatment}
 d <- raw |>
   mutate(
-    bed_weekday = hhmm(drop_codes(SLQ300, c("77777", "99999", ""))),   # usual bedtime
+    bed_weekday = hhmm(drop_codes(SLQ300, c("77777", "99999", ""))),
     bed_weekend = hhmm(drop_codes(SLQ320, c("77777", "99999", ""))),
-    sjl_hours   = circ_diff(midsleep(bed_weekend, SLD013),             # SLD012/SLD013: sleep hours
+    sjl_hours   = circ_diff(midsleep(bed_weekend, SLD013),
                             midsleep(bed_weekday, SLD012)),
     sjl_ge1h    = as.integer(sjl_hours >= 1),
-    sleep_hours_avg = (5 * SLD012 + 2 * SLD013) / 7      # possible mediator, not a covariate
+    sleep_hours_avg = (5 * SLD012 + 2 * SLD013) / 7
   )
 summary(d$sjl_hours)
 ```
 
 # 4. Outcome: PHQ-9
 
-Sum of the nine DPQ items (each 0-3); `NA` if any item is missing, refused or don't know.
+Sum of the nine DPQ items (each 0-3)
+`NA` if any item is missing, refused or don't know.
 
 ```{r outcome}
 dpq_items <- nhanes_items$DPQ_L
 d <- d |>
   mutate(
     across(all_of(dpq_items), \(x) drop_codes(x, c(7, 9))),
-    phq9_score = rowSums(across(all_of(dpq_items)))      # 0-27
+    phq9_score = rowSums(across(all_of(dpq_items)))
   )
 summary(d$phq9_score)
 ```
@@ -158,21 +152,21 @@ summary(d$phq9_score)
 ```{r demographics}
 d <- d |>
   mutate(
-    age     = RIDAGEYR,                                   # 80 = 80 or older
+    age     = RIDAGEYR,
     gender  = factor(RIAGENDR, levels = 1:2, labels = c("Male", "Female")),
     race    = factor(RIDRETH3, levels = c(3, 1, 2, 4, 6, 7),
                      labels = c("NH White", "Mexican American", "Other Hispanic",
                                 "NH Black", "NH Asian", "Other/multiracial")),
-    education = factor(case_when(DMDEDUC2 %in% 1:2 ~ "Less than high school",  # 7/9 -> NA
+    education = factor(case_when(DMDEDUC2 %in% 1:2 ~ "Less than high school",
                                  DMDEDUC2 == 3     ~ "High school/GED",
                                  DMDEDUC2 %in% 4:5 ~ "Some college or more"),
                        levels = c("Less than high school", "High school/GED",
                                   "Some college or more")),
-    married = is_code(drop_codes(DMDMARTZ, c(77, 99)), 1),  # 1 = married/living with partner
-    household_size = DMDHHSIZ,                            # 1-7, 7 = 7 or more
-    born_us = yes_no(DMDBORN4),                           # 1 = born in the 50 states/DC; 77/99 -> NA
-    veteran = yes_no(DMQMILIZ),                           # 1 = ever served on active duty
-    season  = factor(RIDEXMON, levels = 1:2, labels = c("Nov-Apr", "May-Oct"))  # exam period
+    married = is_code(drop_codes(DMDMARTZ, c(77, 99)), 1),
+    household_size = DMDHHSIZ,
+    born_us = yes_no(DMDBORN4),
+    veteran = yes_no(DMQMILIZ),
+    season  = factor(RIDEXMON, levels = 1:2, labels = c("Nov-Apr", "May-Oct"))
   )
 ```
 
@@ -181,18 +175,19 @@ d <- d |>
 ```{r socioeconomic}
 d <- d |>
   mutate(
-    income_poverty_ratio = INDFMPIR,                      # 0-5, 5 = 5 or more
-    insured       = yes_no(HIQ011),                       # any health insurance
-    food_insecure = is_code(FSDAD, 3:4),                  # 1 = low/very low adult food security
-    routine_care  = case_when(HUQ030 %in% c(1, 3) ~ 1L,   # has a usual place for care
-                              HUQ030 == 2 ~ 0L)           # (3 = more than one place); 7/9 -> NA
+    income_poverty_ratio = INDFMPIR,
+    insured       = yes_no(HIQ011),
+    food_insecure = is_code(FSDAD, 3:4),
+    routine_care  = case_when(HUQ030 %in% c(1, 3) ~ 1L,
+                              HUQ030 == 2 ~ 0L)
   )
 ```
 
 ## 5.3 Work schedule
 
 `OCD150` (work last week): 1 working, 2 has a job but not at work, 3 looking for work, 4 not working.
-Hours (`OCQ180`) are asked only of code 1; days per week (`OCQ215`) of codes 1-2; the reason for not
+Hours (`OCQ180`) are asked only of code 1,
+days per week (`OCQ215`) of codes 1-2, the reason for not
 working (`OCQ383`) of code 4.
 
 ```{r work}
@@ -204,51 +199,51 @@ d <- d |>
       OCD150 == 4 & OCQ383 == 3     ~ "Retired",
       OCD150 == 4 & OCQ383 == 2     ~ "Student",
       OCD150 == 4 & OCQ383 == 1     ~ "Homemaker",
-      OCD150 == 4 & OCQ383 == 4     ~ "Unable to work",           # health reasons / disabled
-      OCD150 == 4 & OCQ383 %in% 5:7 ~ "Other/looking for work"),  # layoff, seasonal, other
+      OCD150 == 4 & OCQ383 == 4     ~ "Unable to work",
+      OCD150 == 4 & OCQ383 %in% 5:7 ~ "Other/looking for work"),
       levels = c("Working", "Retired", "Student", "Homemaker", "Unable to work",
                  "Other/looking for work")),
-    hours_worked = case_when(                             # hours last week, 80 = 80 or more
+    hours_worked = case_when(
       OCD150 == 1     ~ drop_codes(OCQ180, c(77777, 99999)),
-      OCD150 %in% 2:4 ~ 0),                               # did not work last week
-    full_time = case_when(                                # 1 = usually works >= 35 h/week
+      OCD150 %in% 2:4 ~ 0),
+    full_time = case_when(
       OCD150 %in% 3:4               ~ 0L,
-      OCQ180 >= 35 & OCQ180 <= 80   ~ 1L,                 # (excludes 77777/99999)
-      OCQ210 == 1                   ~ 1L,                 # asked if < 35 h last week
+      OCQ180 >= 35 & OCQ180 <= 80   ~ 1L,
+      OCQ210 == 1                   ~ 1L,
       OCQ210 == 2                   ~ 0L),
-    days_worked_wk = case_when(                           # usual days worked per week
+    days_worked_wk = case_when(
       OCD150 %in% 1:2 ~ drop_codes(OCQ215, c(77, 99)),
       OCD150 %in% 3:4 ~ 0)
   )
 ```
 
-## 5.4 Health behaviours
+## 5.4 Health behaviors
 
 Drinks per week = drinking days per year (from the `ALQ121` code) x drinks per drinking day / 52.
-Codes 7 and 9 of `ALQ121` are valid answers, so only 77/99 are dropped.
+Codes 7 and 9 of `ALQ121` are valid answers, 77/99 are dropped.
 
 ```{r behaviours}
-alq_days <- c(`0` = 0, `1` = 365, `2` = 300, `3` = 182, `4` = 104, `5` = 52,   # ALQ121 code
-              `6` = 30, `7` = 12, `8` = 9, `9` = 4.5, `10` = 1.5)            # -> days per year
+alq_days <- c(`0` = 0, `1` = 365, `2` = 300, `3` = 182, `4` = 104, `5` = 52,
+              `6` = 30, `7` = 12, `8` = 9, `9` = 4.5, `10` = 1.5)
 
 d <- d |>
   mutate(
     smoking_status = factor(case_when(
-      SMQ020 == 2       ~ "Never",                        # < 100 cigarettes in life
-      SMQ040 == 3       ~ "Former",                       # smoked 100+, not at all now
-      SMQ040 %in% 1:2   ~ "Current"),                     # every day / some days
+      SMQ020 == 2       ~ "Never",
+      SMQ040 == 3       ~ "Former",
+      SMQ040 %in% 1:2   ~ "Current"),
       levels = c("Never", "Former", "Current")),
     drink_days = unname(alq_days[as.character(drop_codes(ALQ121, c(77, 99)))]),
     drinks_per_week = case_when(
-      ALQ111 == 2 | ALQ121 == 0 ~ 0,                      # never drank / not in past year
+      ALQ111 == 2 | ALQ121 == 0 ~ 0,
       TRUE ~ drink_days * drop_codes(ALQ130, c(777, 999)) / 52),
-    # leisure minutes per week (0 times -> 0 minutes); MVPA = moderate + 2 x vigorous
+    # leisure minutes per week (0 times -> 0 minutes), MVPA = moderate + 2 x vigorous
     moderate_min = if_else(PAD790Q == 0, 0, per_week(drop_codes(PAD790Q, c(7777, 9999)), PAD790U) *
                                             drop_codes(PAD800, c(7777, 9999))),
     vigorous_min = if_else(PAD810Q == 0, 0, per_week(drop_codes(PAD810Q, c(7777, 9999)), PAD810U) *
                                             drop_codes(PAD820, c(7777, 9999))),
     mvpa_min_per_week = moderate_min + 2 * vigorous_min,
-    sedentary_min = drop_codes(PAD680, c(7777, 9999))     # minutes sitting on a typical day
+    sedentary_min = drop_codes(PAD680, c(7777, 9999))     # minutes sitting
   )
 ```
 
@@ -333,7 +328,7 @@ Check the recodes: binary columns should be 0/1, and no refused / don't-know cod
 
 ```{r check}
 t(sapply(select(sjl_dep, where(is.numeric), -id), range, na.rm = TRUE))   # min and max
-lapply(sjl_dep[factor_cols], table, useNA = "ifany")   # every level, as written to the CSV
+sapply(sjl_dep[factor_cols], \(x) paste(levels(x), collapse = " | "))   # levels; counts in Table 1
 ```
 
 CSV only. Factors are written as their text labels; after `read.csv()`, re-create them with
@@ -373,7 +368,7 @@ write.csv(data.frame(variable = names(miss), pct_missing = miss),
 ```{r eda-table1}
 t1 <- CreateTableOne(vars = c(covs, "sleep_hours_avg"), strata = "sjl_ge1h", data = sjl_cc,
                      factorVars = setdiff(binary_cols, "sjl_ge1h"), test = FALSE)
-print(t1)
+table(sjl_cc$sjl_ge1h)                           # n by group; full table in table1.csv
 write.csv(print(t1, printToggle = FALSE), file.path(res_dir, "table1.csv"))
 ```
 
@@ -384,13 +379,13 @@ treated-group SD. Factors give one ASMD per level. < 0.1 good, < 0.2 acceptable.
 
 ```{r eda-balance}
 std.diff <- function(u, z, w) {
-  if (!is.factor(u)) {                       # numeric or 0/1 covariate
-    sd1 <- sd(u[z == 1], na.rm = TRUE)       # treated-group SD (unweighted)
+  if (!is.factor(u)) {
+    sd1 <- sd(u[z == 1], na.rm = TRUE)
     if (sd1 > 0) {
       abs(weighted.mean(u[z == 1], w[z == 1], na.rm = TRUE) -
           weighted.mean(u[z == 0], w[z == 0], na.rm = TRUE)) / sd1
     } else { warning("Covariate with standard deviation 0."); 0 }
-  } else {                                   # factor: one ASMD per level
+  } else {
     sapply(levels(u), function(l) std.diff(as.numeric(u == l), z, w))
   }
 }
@@ -398,7 +393,7 @@ std.diff <- function(u, z, w) {
 asmd_raw <- unlist(lapply(sjl_cc[covs], std.diff, z = sjl_cc$sjl_ge1h, w = rep(1, nrow(sjl_cc))))
 bal_raw  <- data.frame(term = names(asmd_raw), asmd = round(asmd_raw, 3), row.names = NULL)
 bal_raw  <- bal_raw[order(-bal_raw$asmd), ]
-bal_raw
+head(bal_raw, 10)                                # worst 10; all terms in balance_raw.csv
 c(n_terms = nrow(bal_raw), ge_0.1 = sum(bal_raw$asmd >= 0.1), ge_0.2 = sum(bal_raw$asmd >= 0.2))
 write.csv(bal_raw, file.path(res_dir, "balance_raw.csv"), row.names = FALSE)
 ```
@@ -406,36 +401,35 @@ write.csv(bal_raw, file.path(res_dir, "balance_raw.csv"), row.names = FALSE)
 ## 9.4 Naive difference in mean PHQ-9 (complete cases)
 
 ```{r eda-naive}
-mean(sjl_cc$sjl_ge1h)                                    # share treated
-tapply(sjl_cc$phq9_score, sjl_cc$sjl_ge1h, mean)         # mean PHQ-9 by group
-t.test(phq9_score ~ sjl_ge1h, data = sjl_cc)             # naive (unadjusted) difference, ctrl - trt
+mean(sjl_cc$sjl_ge1h)
+tapply(sjl_cc$phq9_score, sjl_cc$sjl_ge1h, mean)
+tt <- t.test(phq9_score ~ sjl_ge1h, data = sjl_cc)
+# treated - control (t.test's CI is control - treated, so flip it)
+round(c(diff = unname(diff(tt$estimate)), lower = -tt$conf.int[2], upper = -tt$conf.int[1]), 2)
+tt$p.value
 ```
 
 ## 9.5 Plots (complete cases)
 
-```{r hist-sjl, fig.width=5, fig.height=3.5}
+```{r eda-plots, fig.width=5, fig.height=3.5, fig.show="hold", out.width="32%"}
 par(mar = c(4, 4, 1, 1))
-hist(sjl_cc$sjl_hours, breaks = seq(-0.125, max(sjl_cc$sjl_hours) + 0.25, 0.25),  # bars centred on 0, 0.25, ...
+hist(sjl_cc$sjl_hours, breaks = seq(-0.125, max(sjl_cc$sjl_hours) + 0.25, 0.25),
      col = "grey", border = "white", main = "", xlab = "Social jetlag (h)")
-abline(v = 1, lty = 2)                                   # treatment cut-off
+abline(v = 1, lty = 2)
 dev.copy(png, file.path(res_dir, "hist_sjl.png"), width = 5, height = 3.5, units = "in", res = 300)
-dev.off()
-```
+invisible(dev.off())
 
-```{r hist-phq9, fig.width=5, fig.height=3.5}
 par(mar = c(4, 4, 1, 1))
-hist(sjl_cc$phq9_score, breaks = seq(-0.5, 27.5, 1),     # one bar per score
+hist(sjl_cc$phq9_score, breaks = seq(-0.5, 27.5, 1),
      col = "grey", border = "white", main = "", xlab = "PHQ-9 score")
 dev.copy(png, file.path(res_dir, "hist_phq9.png"), width = 5, height = 3.5, units = "in", res = 300)
-dev.off()
-```
+invisible(dev.off())
 
-```{r box-phq9, fig.width=5, fig.height=3.5}
 par(mar = c(4, 4, 1, 1))
 boxplot(phq9_score ~ sjl_ge1h, data = sjl_cc, col = c("salmon", "lightblue"),
         names = c("Untreated (SJL < 1 h)", "Treated (SJL >= 1 h)"), xlab = "", ylab = "PHQ-9 score")
 dev.copy(png, file.path(res_dir, "box_phq9_sjl.png"), width = 5, height = 3.5, units = "in", res = 300)
-dev.off()
+invisible(dev.off())
 ```
 
 ## 9.6 Correlation with A and Y (complete cases)
@@ -448,6 +442,6 @@ X    <- model.matrix(~ ., sjl_cc[covs])[, -1]
 cors <- data.frame(var = colnames(X),
                    cor_A = round(cor(X, sjl_cc$sjl_ge1h)[, 1], 3),
                    cor_Y = round(cor(X, sjl_cc$phq9_score)[, 1], 3))
-cors[order(-abs(cors$cor_A)), ]
+head(cors[order(-abs(cors$cor_A)), ], 10)       # top 10 by |cor_A|; all in cor_A_Y.csv
 write.csv(cors, file.path(res_dir, "cor_A_Y.csv"), row.names = FALSE)
 ```
