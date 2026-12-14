@@ -1,6 +1,14 @@
 ---
 title: "analysis"
-output: pdf_document
+output:
+  pdf_document:
+    highlight: tango
+geometry: margin=0.8in
+fontsize: 10pt
+header-includes:
+  - \usepackage{etoolbox}
+  - \AtBeginEnvironment{Shaded}{\footnotesize}
+  - \AtBeginEnvironment{verbatim}{\footnotesize}
 ---
 
 ## Set up \& configs \& Packages
@@ -9,16 +17,17 @@ output: pdf_document
 ## Working directory = project root; all reads/writes go through here::here()
 knitr::opts_knit$set(root.dir = here::here())
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
-                      dev.args = list(bg = "white"))   # white background, also in saved PNGs
+                      dev.args = list(bg = "white"),
+                      R.options = list(width = 100))   # wider printouts with the smaller font
 ```
 
 ```{r packages}
 library(here)
 library(ggplot2)
 library(oalasso)       # OAL propensity score (uses glmnet)
-library(survey)        
-library(Matching)      
-library(SuperLearner)  
+library(survey)
+library(Matching)
+library(SuperLearner)
 library(tmle)
 library(ranger)
 library(cobalt)        # love plot
@@ -36,8 +45,6 @@ boot_rerun <- FALSE          # TRUE reruns the bootstrap even if boot_estimates.
 ps_clip  <- c(0.01, 0.99)    # PS clipped to this range
 w_cap    <- 10               # cap for stabilized IPW weights
 asmd_ok  <- 0.1              # ASMD < 0.1 good
-# asmd_max <- 0.2              # ASMD < 0.2 acceptable
-
 
 ## 30 candidate covariates
 X_vars <- c(
@@ -54,13 +61,11 @@ X_vars <- c(
   "cardiovascular_disease", "hypertension", "diabetes", "cancer", "copd",
   "arthritis", "asthma", "thyroid", "liver_condition"
 )
-
 ```
-
 
 ## Utility functions
 
-`std.diff`: absolute (weighted) mean difference divided by the treated-group SD. 
+`std.diff`: absolute (weighted) mean difference divided by the treated-group SD.
 Factors give one ASMD per level.
 
 ```{r utils}
@@ -100,14 +105,12 @@ n <- nrow(ds)
 table(ds$sjl_ge1h)
 ```
 
-
 ## Naive estimate
 
 ```{r}
-summary(lm(phq9_score ~ sjl_ge1h, data = ds))
+round(summary(lm(phq9_score ~ sjl_ge1h, data = ds))$coef, 4)
 ```
 - unadjusted analysis shows a significant association between social jetlag and phq9 score.
-
 
 ## PS model
 
@@ -126,14 +129,12 @@ fit_oal <- oal(ps_formula, data = ds, outcome = ~ phq9_score)
 ps      <- fit_oal$ps
 
 fit_oal                          # selected (delta, gamma), retained / excluded covariates
-fit_oal$path                     # wAMD and number selected along the grid
-round(fit_oal$coef.path, 3)      # PS coefficients along the grid
+fit_oal$path[, c("delta", "gamma", "wamd", "n.selected", "selected")]   # wAMD along the grid
+# PS coefficients along the grid: oal_coef_path.csv
 
 write.csv(fit_oal$selected, file.path(out_dir, "oal_selected.csv"), row.names = FALSE)
 write.csv(round(fit_oal$coef.path, 4), file.path(out_dir, "oal_coef_path.csv"))
 ```
-
-
 
 ### check PS overlap (histogram \& range)
 
@@ -141,9 +142,7 @@ write.csv(round(fit_oal$coef.path, 4), file.path(out_dir, "oal_coef_path.csv"))
 tapply(ps, ds$sjl_ge1h, summary)
 ```
 
-
-```{r overlap, fig.width=7, fig.height=6}
-
+```{r overlap, fig.width=7, fig.height=6, out.width="65%"}
 brks <- seq(0, 1, 0.05)
 ymax <- max(table(cut(ps, brks), ds$sjl_ge1h))     # same y-axis in both panels
 
@@ -152,10 +151,9 @@ hist(ps[ds$sjl_ge1h == 0], breaks = brks, ylim = c(0, ymax), col = "salmon", bor
      main = "Untreated (SJL < 1 h)", xlab = "")
 hist(ps[ds$sjl_ge1h == 1], breaks = brks, ylim = c(0, ymax), col = "lightblue", border = "white",
      main = "Treated (SJL >= 1 h)", xlab = "estimated propensity score (OAL)")
-dev.copy(png, file.path(out_dir, "ps_overlap.png"), width = 7, height = 6, units = "in", res = 300)
-dev.off()
+invisible(dev.copy(png, file.path(out_dir, "ps_overlap.png"), width = 7, height = 6, units = "in", res = 300))
+invisible(dev.off())
 ```
-
 
 ### IPW (stabilized)
 
@@ -173,13 +171,13 @@ sum(sw_raw > w_cap)                          # number of weights capped
 
 - boxplot of weights
 
-```{r weights-box, fig.width=6, fig.height=4.5}
+```{r weights-box, fig.width=6, fig.height=4.5, out.width="60%"}
 boxplot(sw_raw ~ ds$sjl_ge1h, col = c("salmon", "lightblue"),
         names = c("Untreated (SJL < 1 h)", "Treated (SJL >= 1 h)"),
         xlab = "", ylab = "stabilized weight", main = "Stabilized IPW weights")
 abline(h = w_cap, lty = 2, col = "grey40")   # cap
-dev.copy(png, file.path(out_dir, "weights_box.png"), width = 6, height = 4.5, units = "in", res = 300)
-dev.off()
+invisible(dev.copy(png, file.path(out_dir, "weights_box.png"), width = 6, height = 4.5, units = "in", res = 300))
+invisible(dev.off())
 ```
 
 Extreme weights: the largest weights, with the PS and the covariates that drive it.
@@ -197,7 +195,7 @@ ASMD with `std.diff` for every covariate term, unweighted and with the capped st
 ```{r balance}
 bal <- data.frame(raw = unlist(lapply(X, std.diff, ds$sjl_ge1h, rep(1, n))),
                   ipw = unlist(lapply(X, std.diff, ds$sjl_ge1h, sw)))
-round(bal[order(-bal$raw), ], 3)
+head(round(bal[order(-bal$raw), ], 3), 10)   # worst 10; all in balance_ipw.csv
 
 # number of terms with ASMD >= 0.1, and the largest ASMD
 rbind(ge_0.1 = colSums(bal >= asmd_ok), max = round(apply(bal, 2, max), 3))
@@ -209,25 +207,23 @@ write.csv(round(bal, 4), file.path(out_dir, "balance_ipw.csv"))
 
 `s.d.denom = "treated"` and `binary = "std"` give the ASMD
 
-```{r love-plot-cobalt, fig.width=7, fig.height=8.5}
-col_raw <- "#E07A5F"                        
-col_ipw <- "#3D5A80"                        
+```{r love-plot-cobalt, fig.width=7, fig.height=8.5, out.width="70%"}
+col_raw <- "#E07A5F"
+col_ipw <- "#3D5A80"
 bt <- bal.tab(X, treat = ds$sjl_ge1h, weights = sw, method = "weighting",
               s.d.denom = "treated", binary = "std", un = TRUE)
 
 lp <- love.plot(bt, abs = TRUE, var.order = "unadjusted", thresholds = c(m = asmd_ok),
                 colors = c(col_raw, col_ipw), shapes = c("circle", "triangle"),
                 sample.names = c("Before weighting", "After IPW (stabilized, capped)"),
-                title = "Covariate balance", position = "bottom") 
+                title = "Covariate balance", position = "bottom")
 
 lp
 ggsave(file.path(out_dir, "love_plot_cobalt.png"), lp, width = 7, height = 8.5, dpi = 300, bg = "white")
 ```
 
-
 ### Estimate ACE
 - inference (bootstrap): see "Bootstrap SEs" after TMLE, once all estimators are defined
-
 
 #### IPW
 
@@ -239,7 +235,6 @@ the PS (OAL) estimation, so the bootstrap SE is the one to report.
 ds$sw     <- sw
 design.ps <- svydesign(ids = ~1, weights = ~sw, data = ds)
 msm_ipw   <- svyglm(phq9_score ~ sjl_ge1h, design = design.ps)
-summary(msm_ipw)
 
 ace_ipw    <- unname(coef(msm_ipw)["sjl_ge1h"])
 ipw_svy_se <- summary(msm_ipw)$coef["sjl_ge1h", "Std. Error"]
@@ -252,7 +247,7 @@ c(ACE = ace_ipw, svy_SE = ipw_svy_se)
 bias-adjusted, with caliper = 0.2 SD of logit(ps)
 
 ```{r}
-rr <- Match(Y=ds$phq9_score, Tr=ds$sjl_ge1h, X=qlogis(ps), M=1, 
+rr <- Match(Y=ds$phq9_score, Tr=ds$sjl_ge1h, X=qlogis(ps), M=1,
             replace=TRUE, estimand="ATE",caliper = 0.2, BiasAdjust = TRUE)
 
 summary(rr)
@@ -273,7 +268,7 @@ table(strata, ds$sjl_ge1h)
 PS of the treated and untreated side by side in each stratum: within a stratum the two boxes should
 sit at about the same height.
 
-```{r strata-box, fig.width=7, fig.height=4.5}
+```{r strata-box, fig.width=7, fig.height=4.5, out.width="70%"}
 boxplot(ps ~ ds$sjl_ge1h + strata, col = c("salmon", "lightblue"),
         at = rep(0:4 * 3, each = 2) + 1:2, xaxt = "n",     # pairs per stratum, gap between strata
         xlab = "PS stratum (quintile)", ylab = "estimated propensity score (OAL)",
@@ -281,8 +276,8 @@ boxplot(ps ~ ds$sjl_ge1h + strata, col = c("salmon", "lightblue"),
 axis(1, at = 0:4 * 3 + 1.5, labels = levels(strata))
 legend("topleft", fill = c("salmon", "lightblue"), bty = "n",
        legend = c("Untreated (SJL < 1 h)", "Treated (SJL >= 1 h)"))
-dev.copy(png, file.path(out_dir, "ps_strata_box.png"), width = 7, height = 4.5, units = "in", res = 300)
-dev.off()
+invisible(dev.copy(png, file.path(out_dir, "ps_strata_box.png"), width = 7, height = 4.5, units = "in", res = 300))
+invisible(dev.off())
 ```
 
 ```{r strat-est}
@@ -295,16 +290,11 @@ ace_strat <- sum(strat_est * table(strata)) / n
 ace_strat
 ```
 
-
 #### Doubly Robust Estimation
 
 AIPW: a linear outcome model fit in each arm on the OAL-selected terms, predicted for
 everyone ($\hat m_1$, $\hat m_0$), combined with the OAL PS. Consistent if either the PS model or
 the outcome models are correct.
-
-- ps model (oal)
-- outcome regression using data from trt only/ctrl only, predict for all subjects
-- estimate ACE
 
 $$\hat\tau_{DR} = \frac1n\sum\frac{A_iY_i - (A_i - \hat{ps}_i)\hat m_1(X_i)}{\hat{ps}_i}
 - \frac1n\sum\frac{(1-A_i)Y_i + (A_i - \hat{ps}_i)\hat m_0(X_i)}{1-\hat{ps}_i}$$
@@ -333,14 +323,13 @@ dr_if_se <- sqrt(sum(I_i^2)) / n
 c(ACE = ace_dr, IF_SE = dr_if_se)
 ```
 
-
 #### Super Learner + Targeted MLE - PS \& ACE
 
 - SL (blends several ML models chosen by CV)
   - ensemble learner: fits a library of candidate learners (mean, GLM, lasso, random forest, MARS)
   - V-fold CV gives each learner's out-of-sample predictions, SL takes the convex combination
     (weights $\ge 0$, sum to 1) that minimizes CV MSE
-  - asymptotically performs as well as the best learner in the library 
+  - asymptotically performs as well as the best learner in the library
   - used to estimate:
     outcome $\bar Q(A,X) = E[Y \mid A, X]$ and PS $g(X) = P(A = 1 \mid X)$
 
@@ -427,9 +416,6 @@ ace_tmle    <- est$psi
 tmle_if_se  <- sqrt(est$var.psi)
 c(ACE = ace_tmle, IF_SE = tmle_if_se, CI = est$CI, p = est$pvalue)
 ```
-
-
-
 
 ### Bootstrap SEs
 
@@ -518,7 +504,7 @@ write.csv(ace_tab, file.path(out_dir, "ace_estimates.csv"), row.names = FALSE)
 
 - forest plot of ACEs
 
-```{r forest, fig.width=7, fig.height=4}
+```{r forest, fig.width=7, fig.height=4, out.width="75%"}
 fp <- ggplot(ace_tab, aes(x = ACE, y = factor(method, levels = rev(method)),   # first method on top
                           colour = method == "Naive")) +
   geom_vline(xintercept = 0, linetype = 2, colour = "grey40") +

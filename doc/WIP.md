@@ -58,6 +58,11 @@ US adults? Data: NHANES 2021–2023. The full plan is in `doc/method.md`.
     reruns it.
   - ACE table and forest plot (`ggplot2`, chunks `ace-table`, `forest`): `results/analysis/ace_estimates.csv`,
     `results/analysis/forest_ace.png`.
+- **`scripts/analysis.Rmd` knit shortened** from 25 to 12 pages. Changes: the same compact layout as
+  `data_cleaning.Rmd`, no printout of the OAL coefficient path (it is in `oal_coef_path.csv`), a
+  short OAL grid table, top 10 rows of the balance table, coefficient tables instead of full model
+  summaries, no `dev.copy` / `dev.off` output, and smaller figures on the page. All files in
+  `results/analysis/` are byte-identical to before.
 - **README summary of findings** (`README.md`, "Summary of findings"): the ACE table
   and the key points from the Findings below.
 
