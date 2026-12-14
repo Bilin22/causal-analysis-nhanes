@@ -11,6 +11,7 @@
 \usepackage{natbib}
 \usepackage[colorlinks=false]{hyperref}
 \usepackage{placeins}
+\usepackage{float}
 
 \graphicspath{{figures/}}
 \bibliographystyle{apalike}
@@ -24,140 +25,53 @@
 % Attach rmarkdown/<name>.pdf (skipped if missing)
 \newcommand{\attachRmd}[1]{\IfFileExists{rmarkdown/#1.pdf}{\includepdf[pages=-]{rmarkdown/#1.pdf}}{}}
 
-\title{The Causal Effect of Social Jetlag on Depression among US Adults:\\
-  A Propensity Score Analysis of NHANES 2021--2023}
+\title{The Causal Effect of Social Jetlag on Depression among US Adults in NHANES Sample: A Propensity Score Analysis}
 \author{Bilin Nong and Yunqian Liu}
 \date{STAT 931 Final Project}
 
 \begin{document}
 \maketitle
 
-% ==================================================
-% 1. Introduction and Dataset Description
-% ==================================================
+% background
+% causal question
+% dataset description
+% trt, outcome
+% inclusion of covariates
 
-\section{Introduction and Dataset Description}
+\section{Introduction and Causal Question}
 
 Many people keep different sleep schedules on workdays and free days.
 On workdays, the alarm clock and the start of work or school fix the time
 of waking, while on free days people tend to sleep later. Social jetlag
-(SJL) -- the shift in sleep timing between workdays and free days -- was
-proposed as a measure of the misalignment between a person's biological
-clock and the social clock \citep{wittmann2006}. Because this shift is
-repeated every week, it has been studied as a possible risk factor for
-depression. In a rural population of about 4,000 adults,
-\citet{levandovski2011} found higher depression scores among those with
-more than 2 hours of SJL. However, the evidence is mixed. A review of
-studies in young people found equivocal results \citep{henderson2019}, a
+(SJL) was proposed to measure the shift in sleep timing between workdays and free days \citep{wittmann2006}. Several studies have examined SJL as a possible risk factor for depression, but the evidence is not consistent. A review of studies in young people found mixed results \citep{henderson2019}, a
 meta-analysis of 25 observational studies reported a positive but very
-small correlation between SJL and depressive symptoms (pooled
-$r=0.049$) \citep{gao2025}, and a meta-analysis in young people found
-higher odds of depressive symptoms for SJL of at least 2 hours but not
-for SJL of 1 to 2 hours \citep{sun2025}. Most of these studies are
-cross-sectional and report associations. People with and without SJL
-may also differ in age, work status, income, lifestyle and health, and
-these factors may affect both sleep timing and mood. A crude comparison
-of the two groups may therefore give a biased estimate of the causal
-effect.
+small correlation between SJL and depressive symptoms \citep{gao2025}, and a meta-analysis in young people found higher odds of depressive symptoms for SJL of at least 2 hours but not for SJL of 1 to 2 hours \citep{sun2025}. Most of this evidence comes from cross-sectional studies that report associations. In addition, people with and without SJL may differ in factors that can affect both sleep timing and mood. A crude comparison of the two groups may therefore yield a
+biased estimate of the causal effect.
 
-In this work, we ask the following question: among adults, what is the
-average causal effect of having SJL of at least 1 hour, compared with
-less than 1 hour, on depressive symptoms? We answer it with data from a
-national health survey, using propensity score methods in which the
-propensity score model is chosen by the outcome-adaptive lasso
-\citep{shortreed2017}, and targeted maximum likelihood estimation with
-Super Learner as a more flexible alternative. The remainder of the
-report is organized as follows. Section~2 states the causal estimand and
-the assumptions needed to identify it, Section~3 describes the methods
-and main results, and Section~4 discusses the findings and their
-limitations.
+In this project, we defined the following causal question: What is the average causal effect of having at least 1 hour of social jetlag on depressive symptoms among US adults in NHANES analytic sample? We used data from the August 2021--August 2023 cycle of the National Health and Nutrition Examination Survey (NHANES) \citep{terry2024}. NHANES is a
+cross-sectional national survey that combines a household interview with a physical examination in a mobile examination center. Our analytic sample includes 4307 non-pregnant adults aged above 20 who have complete survey data. As we did not use the survey weights, our causal estimand
+is the effect within the NHANES analytic sample.
 
-We use the August 2021--August 2023 cycle of the National Health and
-Nutrition Examination Survey (NHANES), a cross-sectional survey run by
-the National Center for Health Statistics that combines a household
-interview with a physical examination in a mobile examination center
-(MEC) \citep{terry2024}. We merge 14 public NHANES files by the
-participant identifier (SEQN). These files cover demographics, sleep,
-the depression screener, work, health insurance, food security, access
-to health care, smoking, alcohol use, physical activity, medical
-conditions, diabetes, and self-reported and measured blood pressure. The
-merged data contain 11,933 participants. We keep participants who were
-aged 20 years or older, completed the MEC examination, were not
-identified as pregnant, reported their usual sleep and wake times for
-both workdays and free days, and answered all nine depression
-questions. This leaves 5,064 participants. Of these, 757 have at least
-one missing covariate, mostly the income-to-poverty ratio (11.8\%
-missing) and food insecurity (6.3\% missing). We analyze the 4,307
-complete cases; Table~\ref{tab:sample} in Section~3 gives the sample
-size after each step. Since we do not use the NHANES survey weights, our
-results describe this analytic sample rather than the US adult
-population.
+The treatment was based on SJL, which we computed as the difference in
+mid-sleep time between workdays and free days \citep{wittmann2006}. We
+defined the binary treatment as $A := 1$ if SJL was at least 1 hour and
+$A := 0$ otherwise. This cutoff is the lower bound of the ``low SJL''
+category used in prior work \citep{sun2025}. The outcome $Y$ was the total
+score on the Patient Health Questionnaire-9 (PHQ-9). The score ranges from
+0 to 27, higher scores indicate more severe depressive symptoms
+\citep{kroenke2001}. We selected 30 candidate covariates by the disjunctive
+cause criterion \citep{vanderweele2019}. That is, we included each
+available variable that may affect SJL, the PHQ-9 score or both, and is unlikely to be a result of SJL (Table~\ref{tab:covariates}).
 
-The treatment is SJL. NHANES asks for the usual time of falling asleep
-and of waking up, separately for weekdays or workdays and for weekends or
-non-workdays, and derives the usual hours of sleep from them. For each
-type of day, we compute the mid-sleep time as
-$MS := (\text{sleep onset} + \text{sleep duration}/2) \bmod 24$, in
-hours after midnight. Let $MS_{W,i}$ and $MS_{F,i}$ denote the mid-sleep
-times of participant $i$ on workdays and free days, and let
-$d_i := |MS_{F,i} - MS_{W,i}|$. Since clock time wraps around every 24
-hours, we define
-\[
-SJL_i := \min(d_i,\, 24 - d_i).
-\]
-For example, a person who sleeps from 11 PM to 6 AM on workdays and from
-1 AM to 10 AM on free days has mid-sleep times of 2:30 AM and 5:30 AM,
-and so 3 hours of SJL. This follows the mid-sleep definition of
-\citet{wittmann2006}. One difference is that NHANES groups days as
-``weekdays or workdays'' and ``weekends or non-workdays'', which may not
-match the actual work schedule of, for example, shift workers. We then
-define the binary treatment as $A_i := 1$ if $SJL_i \geq 1$ hour and
-$A_i := 0$ otherwise; participants with $A_i=1$ form the treated group
-and those with $A_i=0$ the control group. A cutoff of 1 hour is the
-lower bound of the ``low SJL'' category used in prior studies
-\citep{sun2025}. In the analytic sample, 1,730 participants (40.2\%) are
-treated and 2,577 (59.8\%) are controls.
+The rest of the report is organized as follows. Section~2 defines the causal estimand and the assumptions needed to identify it. Section~3
+describes data preprocessing steps and the propensity score based methods we used for estimating the causal effect. Section~4 presents the results, and Section~5 discusses the findings and their limitations.
 
-The outcome is the score on the Patient Health Questionnaire-9 (PHQ-9),
-a nine-item measure of the severity of depressive symptoms
-\citep{kroenke2001}. Each item asks how often a symptom occurred over the
-past two weeks and is scored from 0 (not at all) to 3 (nearly every
-day). We define the outcome as the total score
-$Y_i := \sum_{j=1}^{9} Y_{ij}$, where $Y_{ij} \in \{0,1,2,3\}$ is the
-score on item $j$, so that $Y_i$ ranges from 0 to 27. Higher scores mean
-more severe symptoms; scores of 5, 10, 15 and 20 mark mild, moderate,
-moderately severe and severe depression \citep{kroenke2001}. We treat
-$Y_i$ as a continuous outcome.
-
-To choose the covariates, we follow the disjunctive cause criterion of
-\citet{vanderweele2019}: we include each available variable that we
-believe may affect SJL, the PHQ-9 score, or both, and that is unlikely
-to be a result of SJL. This gives 30 candidate covariates in five groups
-(Table~\ref{tab:covariates}). Work schedule variables are the most direct
-causes of SJL, since fixed working hours set the weekday wake time; work
-and retirement status may also affect mood. Demographic variables, such
-as age, sex and marital status, may relate to both preferred sleep
-timing and depressive symptoms, and the examination season reflects
-changes in daylight. Socioeconomic factors, such as income and food
-insecurity, may affect mood and may go along with irregular work hours.
-Health behaviors (smoking, alcohol use, physical activity and sedentary
-time) and chronic conditions may be related to both sleep and
-depressive symptoms. Some of these variables may be related mainly to
-the outcome. Including such variables in the propensity score model can
-reduce the variance of the effect estimate without adding bias
-\citep{brookhart2006}, which is one reason we use the outcome-adaptive
-lasso in Section~3. We do not adjust for average sleep duration,
-because it may lie on the path from SJL to depressive symptoms, and
-adjusting for a mediator would remove part of the effect we want to
-estimate \citep{schisterman2009}. Note that, since all variables are
-measured at the same visit, we cannot be sure that every covariate was
-determined before the treatment.
-
-\begin{table}[!htbp]
+\begin{table}[H]
 \centering
-\caption{Candidate covariates (30 variables in five groups).}
+\caption{Initial candidate covariates (30 variables in five groups), included by the disjunctive cause criterion before variable selection for
+the propensity score model.}
 \label{tab:covariates}
-\begin{tabular}{p{0.23\textwidth}p{0.67\textwidth}}
+\begin{tabular}{p{0.25\textwidth}p{0.6\textwidth}}
 \toprule
 Group & Covariates\\
 \midrule
@@ -180,11 +94,13 @@ disease, liver condition.\\
 \end{tabular}
 \end{table}
 
-% ==================================================
-% 2. Assumptions
-% ==================================================
 
-\section{Assumptions}
+
+\section{Assumptions and Causal Estimand}
+
+
+
+
 
 \subsection{Potential Outcomes and ACE}
 
