@@ -65,12 +65,20 @@ US adults? Data: NHANES 2021–2023. The full plan is in `doc/method.md`.
   `results/analysis/` are byte-identical to before.
 - **README summary of findings** (`README.md`, "Summary of findings"): the ACE table
   and the key points from the Findings below.
+- **Report draft merged into `report/main.tex`.** The teammate's full draft (`report/final report.tex`,
+  kept as is) now sits in our template: same preamble plus `placeins`, citations from
+  `references.bib`, and the R knits attached by `\attachRmd`. Every number in its tables and text
+  matches the result files (`results/`, plus a rerun of the strata and sample-flow code).
 
 ## 2. TODOs
 
 1. Finish `scripts/analysis.Rmd`: the step 9 report tables (Table 1, matched and per-stratum
    balance) are not built yet.
-2. Write the report.
+2. Finish the report (`report/main.tex`):
+   - The main text runs to page 16, so cut it to 15 pages or fewer.
+   - Fill in the member contributions.
+   - Fix three overfull lines with long inline math: the Super Learner paragraph, the
+     stratification estimate and the love-plot figure.
 
 ## 3. Findings
 
