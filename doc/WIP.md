@@ -78,7 +78,7 @@ US adults? Data: NHANES 2021–2023. The full plan is in `doc/method.md`.
    - The main text runs to page 16, so cut it to 15 pages or fewer.
    - Fill in the member contributions.
    - Fix three overfull lines with long inline math: the Super Learner paragraph, the
-     stratification estimate and the love-plot figure.
+     stratification estimate and the IPW estimate.
 
 ## 3. Findings
 
