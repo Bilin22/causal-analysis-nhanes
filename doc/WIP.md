@@ -22,6 +22,10 @@ US adults? Data: NHANES 2021–2023. The full plan is in `doc/method.md`.
   packages and config chunks, one commented covariate list, base R plots, and a min/max table that
   checks the recodes instead of `stopifnot()`. Its CSVs are byte-identical to before. A fresh NHANES
   download with the new code gives the same raw data.
+- **`scripts/data_cleaning.Rmd` knit shortened** from 15 to 8 pages. Changes: smaller margins and code
+  font, shorter printouts (top 10 rows of the raw ASMD and correlation tables, factor levels on one
+  line, Table 1 only in the CSV, naive difference as estimate and CI), the three EDA plots in one row,
+  and fewer inline comments. All CSVs and PNGs are byte-identical to before.
 - **Analysis script started** (`scripts/analysis.Rmd`). Setup (packages, seed, globals from plan
   step 0, the 30 covariates in `X_vars`), the `std.diff` helper, and loading
   `data/sjl_dep_complete.csv` with the factor levels restored (plan step 1).
