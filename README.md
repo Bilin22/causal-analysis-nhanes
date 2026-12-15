@@ -24,7 +24,8 @@ aged 20 and over?
 ## Study cohort
 NHANES August 2021–August 2023. Participants aged ≥ 20 who completed the mobile examination centre
 visit, were not pregnant, and have complete sleep-timing and PHQ-9 data: **n = 5,064**. The analysis
-uses the **4,307** with all 30 covariates observed (complete cases).
+uses the **4,307** with all 30 covariates observed (complete cases): 1,730 with social jetlag ≥ 1 h
+and 2,577 without.
 
 ## Variables included
 30 candidate covariates. The outcome-adaptive lasso picks the ones that enter the propensity score.
@@ -62,6 +63,7 @@ Full plan in `doc/method.md`, variable definitions in `doc/data_description.md`.
 ## Summary of findings
 **Main result: after adjustment, social jetlag ≥ 1 h has a small effect on PHQ-9 that is not
 statistically significant.** Every method puts the ACE at 0.1–0.3 points, and every 95% CI includes 0.
+
 | Method | ACE | SE | 95% CI | p | SE type |
 |---|---|---|---|---|---|
 | Naive (unadjusted) | 0.70 | 0.14 | 0.42 to 0.98 | < 0.001 | OLS |
@@ -70,8 +72,6 @@ statistically significant.** Every method puts the ACE at 0.1–0.3 points, and 
 | Stratification | 0.30 | 0.17 | −0.03 to 0.62 | 0.07 | bootstrap |
 | AIPW | 0.15 | 0.17 | −0.19 to 0.49 | 0.39 | bootstrap |
 | TMLE + Super Learner | 0.10 | 0.15 | −0.19 to 0.40 | 0.49 | influence function |
-
-Source: `results/analysis/ace_estimates.csv`.
 
 - **The raw gap is mostly confounding.** People with social jetlag score 0.70 points higher before
   adjustment, but they are also much younger (45 vs 60 years) and far more often working (77% vs 42%).
@@ -83,11 +83,43 @@ Source: `results/analysis/ace_estimates.csv`.
 - **The propensity score works well.** OAL keeps 34 of 40 covariate terms. Both groups cover the same
   PS range (0.03–0.91), so positivity holds. No stabilized weight reaches the cap of 10 (largest
   9.85). After weighting, all 46 terms have ASMD < 0.1 (largest 0.084, down from 1.56 before).
-- **Inference.** The bootstrap (B = 500, refitting the whole pipeline) agrees with the influence-function
-  SE for AIPW (both 0.17). TMLE uses 5-fold cross-fitting to avoid overfitting by the random forest.
 
-These estimates are causal only under the assumptions in `doc/method.md` (no unmeasured confounding,
-positivity, consistency, SUTVA). Running details and diagnostics are in `doc/WIP.md`.
+<table>
+  <tr>
+    <td valign="top"><img src="results/analysis/ps_overlap.png" width="380" alt="Propensity score overlap"></td>
+    <td valign="top"><img src="results/analysis/love_plot_cobalt.png" width="380" alt="Love plot"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Estimated propensity scores overlap in both groups.</sub></td>
+    <td align="center"><sub>Covariate balance before and after IPW (ASMD, dashed line at 0.1).</sub></td>
+  </tr>
+</table>
+
+## Conclusion and discussion
+Adjustment shrinks the raw 0.70-point gap to 0.10–0.30 points, and every 95% CI includes 0. Differences in
+age, work status, income and health conditions may explain much of the raw association. **We find no clear evidence
+that social jetlag of 1 hour or more raises depressive symptoms in this sample.** Five adjusted
+estimators, two of them doubly robust (AIPW, TMLE), give similar answers, so the conclusion does not
+depend on one method.
+
+## Limitations
+- **Cross-sectional data.** Sleep timing and PHQ-9 are measured at the same time, so reverse causation
+  is possible. Chronotype, shift work, work stress and past mental health are not measured.
+- **Exposure and outcome measurement.** Sleep times are self-reported, and NHANES asks about
+  weekdays vs weekends, not workdays vs free days. Dichotomizing social jetlag loses information, and one
+  PHQ-9 item asks about sleep.
+- **Complete cases.** 757 participants (14.9%) with missing covariates were excluded.
+- **Assumptions.** No unmeasured confounding, consistency and no interference cannot be checked from the
+  data. Only positivity can be checked (through PS overlap).
+
+## Future work
+- Use longitudinal data to establish the time order of social jetlag and depression.
+- Treat social jetlag as continuous or try other cutoffs (e.g. 2 h). Use PHQ-8 (no sleep item) or
+  PHQ-9 ≥ 10 as the outcome.
+- Replace complete cases with multiple imputation, and add the NHANES survey weights to target the
+  US adult population.
+- Check effect modification by age or work status, and run a sensitivity analysis for unmeasured
+  confounding (E-value).
 
 ## Getting started
 ```bash
@@ -97,44 +129,51 @@ cd causal-analysis-nhanes
 
 R packages:
 ```r
-install.packages(c("nhanesA", "dplyr", "here", "tableone",
-                   "oalasso", "survey", "Matching",
+install.packages(c("nhanesA", "dplyr", "here", "tableone", "rmarkdown",
+                   "oalasso", "survey", "Matching", "cobalt",
                    "glmnet", "SuperLearner", "tmle", "ranger", "ggplot2"))
 ```
 
 ## Data
-The data are public NHANES files downloaded with `nhanesA`, and they are **not tracked in git**. Each collaborator rebuilds them locally:
+The data are public NHANES files downloaded with `nhanesA`, and they are **not tracked in git**.
+Rebuild them locally:
 1. Knit `scripts/data_cleaning.Rmd`. It writes `data/sjl_dep.csv` and `data/sjl_dep_complete.csv`,
    plus the unadjusted EDA in `results/eda/`.
 2. Knit `scripts/analysis.Rmd`. It reads `data/sjl_dep_complete.csv` and writes to
    `results/analysis/`.
 
-## Git workflow
-1. Run `git pull` on `main` before starting work.
-2. Work directly on `main`. Use a short feature branch and a pull request only when one is asked for (e.g. for a change that needs review first).
-3. Commit small, focused changes. Start each message with a type prefix:
-   - `feat:` new analysis, script, or feature
-   - `fix:` bug fix
-   - `docs:` documentation or notes (README, `doc/`, report text)
-   - `chore:` maintenance (dependencies, `.gitignore`, repo setup)
-   - `refactor:` code restructuring without changing results
+## Repository structure
+```
+scripts/
+  data_cleaning.Rmd / .pdf   data build from NHANES + exploratory analysis
+  analysis.Rmd / .pdf        causal analysis (OAL, IPW, matching, stratification, AIPW, TMLE)
+data/                        local data, git-ignored (rebuilt by data_cleaning.Rmd)
+results/
+  eda/                       unadjusted tables and plots
+  analysis/                  PS diagnostics, balance, ACE estimates, forest plot
+report/                      final report (synced from Overleaf)
+  main.tex, references.bib   LaTeX source
+  NHANES_causal_analysis_report.pdf
+  figures/, rmarkdown/       figures and knitted code for the appendix
+doc/                         working notes: method plan, data description, progress (WIP)
+reference/                   course propensity-score guide and R template
+```
 
-   Example: `feat: add IPW estimate of PA effect on log CRP`
-4. Push to `main` right after committing, so teammates pull the latest version.
-5. Never commit data (`*.rds`, `*.csv`, `*.xpt`) or knitted HTML from `scripts/`. The knitted PDFs in `scripts/` are tracked: commit them after re-knitting. `.gitignore` covers the rest, but check `git status` before committing.
-6. Keep the code runnable top to bottom from a fresh clone.
+## Contributing
+Issues and pull requests are welcome.
+- **Team:** `git pull` first. Commit small fixes straight to `main`. Put larger changes (new analysis,
+  anything that changes results) on a branch and open a pull request for review.
+- **Outside contributors:** open an issue, or fork the repo, make a branch and open a pull request.
+  Say what changed and whether any results change.
+- **Commit messages** start with `feat:`, `fix:`, `docs:`, `chore:` or `refactor:`, e.g.
+  `feat: add E-value sensitivity analysis`.
+- **Rules:** never commit data (`*.csv`, `*.rds`, `*.xpt`). After editing an Rmd, re-knit it and
+  commit its PDF. Keep the code runnable top to bottom from a fresh clone.
 
 ```bash
 git checkout main && git pull
-# ...edit, then:
-git add <files> && git commit -m "feat: describe the change"
-git push origin main
+git checkout -b feat/short-name
+# ...edit, commit
+git push -u origin feat/short-name
+gh pr create --fill
 ```
-
-## Structure
-- `scripts/`: `data_cleaning.Rmd` (data build + EDA) and `analysis.Rmd` (causal analysis)
-- `data/`: local data (git-ignored)
-- `results/`: figures and tables
-- `report/`: final report
-- `doc/`: working notes (data description, method, current progress in WIP)
-- `reference/`: course propensity-score guide and R template

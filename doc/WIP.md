@@ -66,8 +66,11 @@ US adults? Data: NHANES 2021–2023. The full plan is in `doc/method.md`.
 - **Explanatory text trimmed** from both scripts (the notes above the OAL, IPW, bootstrap and
   raw-balance chunks, and some inline comments). Both PDFs re-knit: still 12 and 8 pages, all
   estimates unchanged.
-- **README summary of findings** (`README.md`, "Summary of findings"): the ACE table
-  and the key points from the Findings below.
+- **README rewritten as a showcase page** (`README.md`): the ACE table and key findings, two small
+  figures (PS overlap, love plot), conclusion, limitations and future work from the report, an
+  updated repository structure and a short Contributing section (small fixes to `main`, larger
+  changes by branch + PR, fork + PR for outside contributors). The compiled report is
+  `report/NHANES_causal_analysis_report.pdf`.
 - **Report draft merged into `report/main.tex`.** The teammate's full draft (`report/final report.tex`,
   kept as is) now sits in our template: same preamble plus `placeins`, citations from
   `references.bib`, and the R knits attached by `\attachRmd`. Every number in its tables and text
