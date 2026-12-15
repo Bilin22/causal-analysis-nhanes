@@ -2,6 +2,10 @@
 
 An interesting causal inference project with NHANES 2021–2023 cycle.
 
+**Final report:** [`report/NHANES_causal_analysis_report.pdf`](report/NHANES_causal_analysis_report.pdf)
+(R code appendix included). Knitted scripts: [`scripts/data_cleaning.pdf`](scripts/data_cleaning.pdf),
+[`scripts/analysis.pdf`](scripts/analysis.pdf).
+
 ## Background and motivation
 Depression is one of the most common health conditions in the US, so finding modifiable risk factors
 matters for public health. Sleep timing is one candidate. **Social jetlag** is the mismatch between the
