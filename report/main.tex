@@ -16,6 +16,7 @@
 \graphicspath{{figures/}}
 \bibliographystyle{apalike}
 
+
 % Compact title
 \makeatletter
 \def\@maketitle{\noindent{\Large\bfseries\@title\par}\vspace{4pt}\hrule\vspace{6pt}
@@ -40,27 +41,15 @@
 
 \section{Introduction and Causal Question}
 
-Many people keep different sleep schedules on workdays and free days.
-On workdays, the alarm clock and the start of work or school fix the time
-of waking, while on free days people tend to sleep later. Social jetlag
-(SJL) was proposed to measure the shift in sleep timing between workdays and free days \citep{wittmann2006}. Several studies have examined SJL as a possible risk factor for depression, but the evidence is not consistent. A review of studies in young people found mixed results \citep{henderson2019}, a
-meta-analysis of 25 observational studies reported a positive but very
-small correlation between SJL and depressive symptoms \citep{gao2025}, and a meta-analysis in young people found higher odds of depressive symptoms for SJL of at least 2 hours but not for SJL of 1 to 2 hours \citep{sun2025}. Most of this evidence comes from cross-sectional studies that report associations. In addition, people with and without SJL may differ in factors that can affect both sleep timing and mood. A crude comparison of the two groups may therefore yield a
+Many people keep different sleep schedules on workdays and free days. On workdays, the alarm clock and the start of work or school fix the time of waking, while on free days people tend to sleep later. Social jetlag (SJL) was proposed to measure the shift in sleep timing between workdays and free days \citep{wittmann2006}. Several studies have examined SJL as a possible risk factor for depression, but the evidence is not consistent. A review of studies in young people found mixed results \citep{henderson2019}, a meta-analysis of 25 observational studies reported a positive but very small correlation between SJL and depressive symptoms \citep{gao2025}, and a meta-analysis in young people found higher odds of depressive symptoms for SJL of at least 2 hours but not for SJL of 1 to 2 hours \citep{sun2025}. Most of this evidence comes from cross-sectional studies that report associations. In addition, people with and without SJL may differ in factors that can affect both sleep timing and mood. A crude comparison of the two groups may therefore yield a
 biased estimate of the causal effect.
 
-In this project, we defined the following causal question: What is the average causal effect of having at least 1 hour of social jetlag on depressive symptoms among US adults in NHANES analytic sample? To investigate this question, we used data from the August 2021--August 2023 cycle of the National Health and Nutrition Examination Survey (NHANES) \citep{terry2024}. NHANES is a
-cross-sectional national survey that combines a household interview with a physical examination in a mobile examination center. Our analytic sample includes 4307 non-pregnant adults aged 20 or above who have complete survey data. As we did not use the survey weights, our causal estimand
-is the effect within the NHANES analytic sample.
+In this project, we defined the following causal question: What is the average causal effect of having at least 1 hour of social jetlag on depressive symptoms among US adults in NHANES analytic sample? To investigate this question, we used data from the August 2021--August 2023 cycle of the National Health and Nutrition Examination Survey (NHANES) \citep{terry2024}. NHANES is a cross-sectional national survey that combines a household interview with a physical examination in a mobile examination center. Our analytic sample includes 4307 non-pregnant adults aged 20 or above who have complete survey data. As we did not use the survey weights, our causal estimand is the effect within the NHANES analytic sample.
 
-The treatment was based on SJL, which we computed as the difference in
-mid-sleep time between workdays and free days \citep{wittmann2006}. We
-defined the binary treatment as $A := 1$ if SJL was at least 1 hour and
-$A := 0$ otherwise. This cutoff is the lower bound of the "low SJL" category used in prior work \citep{sun2025}. The outcome $Y$ was the total
-score on the Patient Health Questionnaire-9 (PHQ-9). The score ranges from
-0 to 27, higher scores indicate more severe depressive symptoms
+The treatment was based on SJL, which we computed as the difference in mid-sleep time between workdays and free days \citep{wittmann2006}. We defined the binary treatment as $A := 1$ if SJL was at least 1 hour and $A := 0$ otherwise. This cutoff is the lower bound of the "low SJL" category used in prior work \citep{sun2025}. The outcome $Y$ was the total
+score on the Patient Health Questionnaire-9 (PHQ-9). The score ranges from 0 to 27, higher scores indicate more severe depressive symptoms
 \citep{kroenke2001}. We selected 30 candidate covariates by the disjunctive
-cause criterion \citep{vanderweele2019}. That is, we included each
-available variable that may affect SJL, the PHQ-9 score or both, and is unlikely to be a result of SJL (Table~\ref{tab:covariates}).
+cause criterion \citep{vanderweele2019}. That is, we included each available variable that may affect SJL, the PHQ-9 score or both, and is unlikely to be a result of SJL (Table~\ref{tab:covariates}).
 
 The rest of the report is organized as follows. Section~2 defines the causal estimand and the assumptions needed to identify it. Section~3
 describes data preprocessing steps and the propensity score based methods we used for estimating the causal effect. Section~4 presents the results, and Section~5 discusses the findings and their limitations.
@@ -101,20 +90,16 @@ disease, liver condition.\\
 % identification assumptions
 
 Let $A_i=1$ if participant $i$ has social jetlag of at least one hour and $A_i=0$ otherwise, and let $X_i$ denote the candidate covariates. Let
-$Y_i(1)$ and $Y_i(0)$ be the potential PHQ-9 scores under each condition. The estimand is the average causal effect (ACE): $\tau=E[Y(1)-Y(0)]$. A positive $\tau$ means that social jetlag
-increases the mean PHQ-9 score, and it
-refers to the complete-case study population since the survey weight was not used.
+$Y_i(1)$ and $Y_i(0)$ be the potential PHQ-9 scores under each condition. The estimand is the average causal effect (ACE): $\tau=E[Y(1)-Y(0)]$. A positive $\tau$ means that social jetlag increases the mean PHQ-9 score, and it refers to the complete-case study population since the survey weight was not used.
 
 Identifying $\tau$ requires four assumptions. The first is consistency ($Y_i=Y_i(A_i)$), which means that a participant's observed PHQ-9 score equals
-the potential outcome under the social jetlag status they actually have. The second is no interference, indicating that one participant's social jetlag does not affect another participant's PHQ-9 score. This is plausible because participants come from different households. The third is positivity, $0<P(A=1\mid X=x)<1$ for all $x$, which means that no covariate pattern forces or prevents social jetlag. We assess it through propensity score overlap. The fourth is no unmeasured confounding assumption ($\{Y(1),Y(0)\}\perp A\mid X$). It means that among adults with the same covariates, the potential PHQ-9 scores do not depend on social jetlag status. The covariates were chosen based on domain knowledge.
+the potential outcome under the social jetlag status they actually have. The second is no interference, indicating that one participant's social jetlag does not affect another participant's PHQ-9 score. This is plausible because most participants come from different households, and one person's sleep timing is unlikely to change another person's depressive symptoms. The third is positivity, $0<P(A=1\mid X=x)<1$ for all $x$, which means that no covariate pattern forces or prevents social jetlag. We assess it through propensity score overlap. The fourth is no unmeasured confounding assumption ($\{Y(1),Y(0)\}\perp A\mid X$). It means that among adults with the same covariates, the potential PHQ-9 scores do not depend on social jetlag status. The covariates were chosen based on domain knowledge.
 
 Under these assumptions, the ACE
 \[
 \tau=E_X\left[E(Y\mid A=1,X)-E(Y\mid A=0,X)\right],
 \]
-can be estimated from the observed data. Positivity can be partly
-checked empirically, but consistency and no unmeasured confounding cannot be
-verified from the data.
+can be estimated from the observed data. Positivity can be partly checked empirically, but consistency and no unmeasured confounding cannot be verified from the data.
 
 
 \section{Methods}
@@ -122,14 +107,7 @@ verified from the data.
 \subsection{Data Cleaning and Preprocessing}
 
 We merged the NHANES component files by the participant identifier (SEQN). Following
-each variable's coding rules, responses of "refused" and "don't know" were set to
-missing. Binary variables were coded as 0 or 1, and categorical variables were converted
-to factors with a specified reference level. Of the 11933 participants in the original data, 8860 completed the examination. We restricted the sample to adults aged 20 years or older
-(n = 6064) and excluded participants identified as pregnant (n = 6023). Among these,
-5885 had observed social jetlag, and 5064 also had complete PHQ-9 responses. We excluded
-a further 757 participants (14.9\%) because of missing covariates. The income-to-poverty
-ratio (11.8\%) and food insecurity (6.3\%) had the highest proportions of missing values.
-All subsequent analyses used the resulting complete-case sample of 4307 participants: 1730 in the treated group and 2577 in the control group.
+each variable's coding rules, responses of "refused" and "don't know" were set to missing. Binary variables were coded as 0 or 1, and categorical variables were converted to factors with a specified reference level. Of the 11933 participants in the original data, 8860 completed the examination. We restricted the sample to adults aged 20 years or older and excluded participants identified as pregnant. Among these, 5885 had observed social jetlag, and 5064 also had complete PHQ-9 responses. We further excluded 757 participants (14.9\%) because of missing covariates. The income-to-poverty ratio (11.8\%) and food insecurity (6.3\%) had the highest proportions of missing values. All subsequent analyses used the resulting complete-case sample of 4307 participants: 1730 in the treated group and 2577 in the untreated group.
 
 % ==================================================
 % 3.2 Causal Analysis Methods
@@ -143,9 +121,7 @@ We first calculated the naive estimate from the unadjusted linear regression mod
 \begin{equation}
   E(Y_i \mid A_i) = \beta_0 + \beta_1 A_i
 \end{equation}
-where $\hat\tau_{\mathrm{naive}} := \hat\beta_1$ is the difference in mean PHQ-9
-score between the treated and control groups. Since no covariates were included
-in this model, $\hat\tau_{\mathrm{naive}}$ represented the unadjusted association between social jetlag and PHQ-9 score.
+where $\hat\tau_{\mathrm{naive}} := \hat\beta_1$ is the difference in mean PHQ-9 score between the treated and untreated groups. Since no covariates were included in this model, $\hat\tau_{\mathrm{naive}}$ represented the unadjusted association between social jetlag and PHQ-9 score.
 
 % ==================================================
 % OAL
@@ -220,7 +196,7 @@ estimand to the ACE and used the regression bias adjustment of
 
 We divided participants into five strata using the quintiles of the estimated
 propensity scores \citep{rosenbaum1984}. Within each stratum $k$, we compared the
-mean PHQ-9 scores of the treated and control groups,
+mean PHQ-9 scores of the treated and untreated groups,
 $\hat\tau_k := \bar Y_{1k} - \bar Y_{0k}$. The overall estimate is
 \begin{equation}
   \hat\tau_{\mathrm{strat}} = \sum_{k=1}^{5} \frac{n_k}{n} \hat\tau_k
@@ -232,7 +208,7 @@ where $n_k$ is the number of participants in stratum $k$ \citep{lunceford2004}.
 AIPW combines the propensity score model and the outcome regression model
 \citep{robins1994, lunceford2004}. Let $m_a(X) := E(Y \mid A = a, X)$ for
 $a \in \{0, 1\}$. We used the OAL propensity scores $\hat e_i$ and fit separate
-linear regression models in the treated and control groups on the covariate
+linear regression models in the treated and untreated groups on the covariate
 terms selected by OAL, which gave $\hat m_1(X_i)$ and $\hat m_0(X_i)$ for each
 participant. The AIPW estimator is
 \begin{equation}
@@ -265,14 +241,9 @@ four learners: the mean model, a generalized linear model (GLM), a penalized GLM
 \citep{friedman2010}, and a random forest \citep{breiman2001}. All 30 candidate
 covariates were included in the models. To reduce overfitting, we used five-fold
 cross-fitting \citep{zheng2011}: for each fold, the models were trained on the
-other four folds and used to predict for the participants in the held-out fold.
-This gave $\tilde m_1(X_i)$, $\tilde m_0(X_i)$, and $\tilde e_i := \tilde e(X_i)$
-for every participant, where the tilde distinguishes the Super Learner estimates
-from those used in the earlier estimators. The estimated propensity scores were
-restricted to $[0.01, 0.99]$.
+other four folds and used to predict for the participants in the held-out fold. This gave $\tilde m_1(X_i)$, $\tilde m_0(X_i)$, and $\tilde e_i := \tilde e(X_i)$ for every participant, where the tilde distinguishes the Super Learner estimates from those used in the earlier estimators. The estimated propensity scores were restricted to $[0.01, 0.99]$.
 
-For the targeting step, we rescaled the PHQ-9 score to $[0, 1]$
-\citep{gruber2010}, and $Y$ and $\tilde m_a$ refer to this scale in the rest of
+For the targeting step, we rescaled the PHQ-9 score to $[0, 1]$ \citep{gruber2010}, and $Y$ and $\tilde m_a$ refer to this scale in the rest of
 this paragraph. We updated the initial outcome predictions with the fluctuation
 model
 \begin{equation}
@@ -300,13 +271,13 @@ relationships without relying only on linear regression models.
 \subsubsection{Propensity Score Overlap and Covariate Balance}
 
 We compared the distributions of the estimated propensity scores $\hat e_i$
-between the treated and control groups, since limited overlap may make it
+between the treated and untreated groups, since limited overlap may make it
 difficult to estimate the causal effect for some participants
 \citep{austin2015}. We assessed covariate balance with the absolute
 standardized mean difference (ASMD) \citep{austin2009}. For covariate $X_j$,
 $\mathrm{ASMD}_j := |\bar X_{1j,w} - \bar X_{0j,w}| / s_{1j}$, where
 $\bar X_{1j,w}$ and $\bar X_{0j,w}$ are the weighted means in the treated and
-control groups and $s_{1j}$ is the unweighted standard deviation in the treated
+untreated groups and $s_{1j}$ is the unweighted standard deviation in the treated
 group. For categorical variables, we calculated the ASMD separately for each
 category. We used an ASMD below 0.1 as the criterion for good balance
 \citep{austin2009}.
@@ -350,10 +321,10 @@ calculated 95\% Wald confidence intervals as $\hat\tau \pm 1.96\,\widehat{SE}$. 
 
 Our final sample included 4307 participants. Among them, 1730 participants
 (40.2\%) had social jetlag of at least one hour (treated group), and 2577
-participants (59.8\%) had social jetlag of less than one hour (control group).
+participants (59.8\%) had social jetlag of less than one hour (untreated group).
 Table~\ref{tab:baseline} shows selected characteristics of the two groups.
 Participants in the treated group were younger and more likely to be working
-than those in the control group. Food insecurity was also more common in the
+than those in the untreated group. Food insecurity was also more common in the
 treated group. These differences show why we need to adjust for potential
 confounders.
 
@@ -367,7 +338,7 @@ SD) and binary variables as $n$ (\%).}
 \small
 \begin{tabular}{lcc}
 \toprule
-Characteristic & Control (SJL $<1$ h) & Treated (SJL $\geq 1$ h)\\
+Characteristic & untreated (SJL $<1$ h) & Treated (SJL $\geq 1$ h)\\
                & ($n = 2577$)          & ($n = 1730$)\\
 \midrule
 Age in years, mean (SD)             & 59.53 (15.43) & 45.09 (15.07)\\
@@ -409,23 +380,16 @@ Figure~\ref{fig:boxplot}).
 \caption{Distributions of social jetlag (SJL) and Patient Health
 Questionnaire-9 (PHQ-9) depression score in the analytic sample ($n = 4307$).
 (a) Histogram of SJL in hours, the vertical dash line represents the 1h cutoff. (b) Box plots of PHQ-9 score (range 0--27) in the
-control (SJL $< 1$ h) and treated (SJL $\geq 1$ h) groups.}
+untreated (SJL $< 1$ h) and treated (SJL $\geq 1$ h) groups.}
 \label{fig:distributions}
 \end{figure}
 
 \subsection{Propensity Score Estimation and Diagnostics}
 
-After coding the categorical variables, the 30 candidate covariates gave 40
-model-matrix columns. The selected tuning parameters were $\delta = -10$,
-$\gamma = 26$ and $\lambda_n = n^{-10}$, and the selected OAL model had a wAMD
-of approximately 0.201. OAL retained 34 of the 40 candidate terms. The six
-excluded terms were Mexican American ethnicity, high school/GED education, May--October examination season, usual place of healthcare, hours worked, and
-cancer. These terms had relatively small estimated associations with the
-outcome.
+After coding the categorical variables, the 30 candidate covariates gave 40 model-matrix columns. The selected tuning parameters were $\delta = -10$,
+$\gamma = 26$ and $\lambda_n = n^{-10}$, and the selected OAL model had a wAMD of approximately 0.201. OAL retained 34 of the 40 candidate terms. The six excluded terms were Mexican American ethnicity, high school/GED education, May--October examination season, usual place of healthcare, hours worked, and cancer. These terms had relatively small estimated associations with the outcome.
 
-Figure~\ref{fig:overlap} shows the distributions of the estimated OAL propensity
-scores $\hat e_i$. The treated group generally had higher propensity scores than
-the control group. However, the two distributions overlapped, suggesting that
+Figure~\ref{fig:overlap} shows the distributions of the estimated OAL propensity scores $\hat e_i$. The treated group generally had higher propensity scores than the untreated group. However, the two distributions overlapped, suggesting that
 participants with similar propensity scores could be found in both groups. Figure~\ref{fig:weights} shows the stabilized weights after capping at 10. For stratification, both treatment groups were represented in all five propensity score strata (Figure~\ref{fig:strata}). The number of treated
 participants increased across strata, from 52 of 862 in the lowest quintile (Q1) to 605 of 862 in the highest (Q5).
 
@@ -454,11 +418,7 @@ participants increased across strata, from 52 of 862 in the lowest quintile (Q1)
     \caption{Propensity score by stratum}
     \label{fig:strata}
 \end{subfigure}
-\caption{Diagnostics for the outcome-adaptive lasso (OAL) propensity score (PS)
-model. (a) Distributions of the estimated PS in the treated (social jetlag
-$\geq 1$ h) and control (social jetlag $< 1$ h) groups. (b) Distribution of the
-stabilized inverse probability weights after capping at 10. (c) Estimated PS
-within each of the five strata defined by PS quintiles (Q1--Q5).}
+\caption{Diagnostics for the outcome-adaptive lasso (OAL) propensity score (PS) model. (a) Distributions of the estimated PS in the treated (social jetlag $\geq 1$ h) and untreated (social jetlag $< 1$ h) groups. (b) Distribution of the stabilized inverse probability weights after capping at 10. (c) Estimated PS within each of the five strata defined by PS quintiles (Q1--Q5).}
 \label{fig:diagnostics}
 \end{figure}
 
@@ -473,7 +433,7 @@ Figure~\ref{fig:loveplot} shows covariate balance before and after IPW. Before w
     ]{love_plot_cobalt.png}
     \caption{Covariate balance before and after inverse probability weighting
     (IPW) with the OAL propensity scores. Each point is the
-    absolute standardized mean difference (ASMD) between the treated and control groups for one covariate level. An ASMD below 0.1 (dash line) indicates adequate balance.}
+    absolute standardized mean difference (ASMD) between the treated and untreated groups for one covariate level. An ASMD below 0.1 (dash line) indicates adequate balance.}
     \label{fig:loveplot}
 \end{figure}
 
@@ -483,7 +443,7 @@ model (0.515), followed by random forest (0.394 and 0.377). Penalized GLM
 received small weights (0.078 and 0.107), and the mean model received none. This
 shows that both regression models and machine learning models contributed to
 the final predictions. The cross-fitted propensity scores $\tilde e_i$ ranged
-from 0.022 to 0.855 in the control group and from 0.032 to 0.862 in the treated
+from 0.022 to 0.855 in the untreated group and from 0.032 to 0.862 in the treated
 group, so none of them needed to be truncated.
 
 \subsection{Estimated Average Causal Effect}
@@ -575,7 +535,7 @@ confounding, for example with the E-value \citep{vanderweele2017}.
 
 \section{Contribution of Each Group Member}
 
-We worked together to brainstorm ideas, pick the dataset, form the causal question, and plan the analysis. Bilin did the coding and also proofread and edited the report. Yunqian wrote the report and also checked and edited the code.
+We worked together to brainstorm ideas, pick the dataset, form the causal question, and plan the analysis. Bilin did the coding and helped proofreading and editting the report. Yunqian wrote the report and also checked and edited the code.
 
 
 \clearpage
