@@ -48,15 +48,14 @@ meta-analysis of 25 observational studies reported a positive but very
 small correlation between SJL and depressive symptoms \citep{gao2025}, and a meta-analysis in young people found higher odds of depressive symptoms for SJL of at least 2 hours but not for SJL of 1 to 2 hours \citep{sun2025}. Most of this evidence comes from cross-sectional studies that report associations. In addition, people with and without SJL may differ in factors that can affect both sleep timing and mood. A crude comparison of the two groups may therefore yield a
 biased estimate of the causal effect.
 
-In this project, we defined the following causal question: What is the average causal effect of having at least 1 hour of social jetlag on depressive symptoms among US adults in NHANES analytic sample? We used data from the August 2021--August 2023 cycle of the National Health and Nutrition Examination Survey (NHANES) \citep{terry2024}. NHANES is a
-cross-sectional national survey that combines a household interview with a physical examination in a mobile examination center. Our analytic sample includes 4307 non-pregnant adults aged above 20 who have complete survey data. As we did not use the survey weights, our causal estimand
+In this project, we defined the following causal question: What is the average causal effect of having at least 1 hour of social jetlag on depressive symptoms among US adults in NHANES analytic sample? To investigate this question, we used data from the August 2021--August 2023 cycle of the National Health and Nutrition Examination Survey (NHANES) \citep{terry2024}. NHANES is a
+cross-sectional national survey that combines a household interview with a physical examination in a mobile examination center. Our analytic sample includes 4307 non-pregnant adults aged 20 or above who have complete survey data. As we did not use the survey weights, our causal estimand
 is the effect within the NHANES analytic sample.
 
 The treatment was based on SJL, which we computed as the difference in
 mid-sleep time between workdays and free days \citep{wittmann2006}. We
 defined the binary treatment as $A := 1$ if SJL was at least 1 hour and
-$A := 0$ otherwise. This cutoff is the lower bound of the ``low SJL''
-category used in prior work \citep{sun2025}. The outcome $Y$ was the total
+$A := 0$ otherwise. This cutoff is the lower bound of the "low SJL" category used in prior work \citep{sun2025}. The outcome $Y$ was the total
 score on the Patient Health Questionnaire-9 (PHQ-9). The score ranges from
 0 to 27, higher scores indicate more severe depressive symptoms
 \citep{kroenke2001}. We selected 30 candidate covariates by the disjunctive
@@ -98,121 +97,39 @@ disease, liver condition.\\
 
 \section{Assumptions and Causal Estimand}
 
+% avg causal effect
+% identification assumptions
+
+Let $A_i=1$ if participant $i$ has social jetlag of at least one hour and $A_i=0$ otherwise, and let $X_i$ denote the candidate covariates. Let
+$Y_i(1)$ and $Y_i(0)$ be the potential PHQ-9 scores under each condition. The estimand is the average causal effect (ACE): $\tau=E[Y(1)-Y(0)]$. A positive $\tau$ means that social jetlag
+increases the mean PHQ-9 score, and it
+refers to the complete-case study population since the survey weight was not used.
+
+Identifying $\tau$ requires four assumptions. The first is consistency ($Y_i=Y_i(A_i)$), which means that a participant's observed PHQ-9 score equals
+the potential outcome under the social jetlag status they actually have. The second is no interference, indicating that one participant's social jetlag does not affect another participant's PHQ-9 score. This is plausible because participants come from different households. The third is positivity, $0<P(A=1\mid X=x)<1$ for all $x$, which means that no covariate pattern forces or prevents social jetlag. We assess it through propensity score overlap. The fourth is no unmeasured confounding assumption ($\{Y(1),Y(0)\}\perp A\mid X$). It means that among adults with the same covariates, the potential PHQ-9 scores do not depend on social jetlag status. The covariates were chosen based on domain knowledge.
+
+Under these assumptions, the ACE
+\[
+\tau=E_X\left[E(Y\mid A=1,X)-E(Y\mid A=0,X)\right],
+\]
+can be estimated from the observed data. Positivity can be partly
+checked empirically, but consistency and no unmeasured confounding cannot be
+verified from the data.
 
 
-
-
-\subsection{Potential Outcomes and ACE}
-
-Let $Y_i(1)$ and $Y_i(0)$ be the potential
-outcomes for participant $i$. $Y_i(1)$ is the PHQ-9 score if the participant
-experiences social jetlag of at least one hour. $Y_i(0)$ is the PHQ-9 score if the same
-participant experiences social jetlag
-of less than one hour. The observed outcome is \(Y_i=A_iY_i(1)+(1-A_i)Y_i(0).\)
-
-The individual causal effect is \(Y_i(1)-Y_i(0).\)
-
-However, we can only observe one potential
-outcome for each participant. Our parameter of interest is the average
-causal effect (ACE): \(\tau=E[Y(1)-Y(0)].\) A positive value of $\tau$ means that
-social jetlag of at least one hour increases
-the average PHQ-9 score, if the causal
-assumptions hold. Since we do not use the original NHANES
-survey weights, our target population is
-the complete-case study population rather
-than the entire US adult population.
-
-\subsection{Identification Assumptions}
-
-To estimate the ACE from observational
-data, we make the following assumptions.
-
-\textbf{Assumption 1: Consistency.} \(Y_i=Y_i(A_i).\)
-
-The observed outcome is equal to the
-potential outcome under the observed
-treatment. We also assume that different ways of
-reaching the same social jetlag category
-have the same relevant effect on the outcome.
-
-\textbf{Assumption 2: No interference.} The potential outcome of one participant
-does not depend on the treatment status
-of other participants.
-
-\textbf{Assumption 3: Conditional exchangeability.} \(\{Y(1),Y(0)\}\perp A\mid X.\)
-
-Here, $X$ is the vector of observed
-covariates. This assumption means that there is no
-unmeasured confounding after controlling
-for $X$. We also assume that the adjustment set
-does not contain mediators or colliders
-that would introduce bias.
-
-\textbf{Assumption 4: Positivity.} \(0<P(A=1\mid X=x)<1.\)
-
-For every covariate pattern in the target
-population, participants have a positive
-probability of receiving either treatment
-condition.
-
-\subsection{Identification of the ACE}
-
-Under the above assumptions, for $a\in\{0,1\}$, we have \(E[Y(a)]=E_X\{E[Y(a)\mid X]\}=E_X\{E[Y(a)\mid A=a,X]\}=E_X\{E[Y\mid A=a,X]\}.\)
-
-The second equality follows from conditional
-exchangeability, and the third equality
-follows from consistency. Therefore, \(\tau= E_X\left[ E(Y\mid A=1,X)- E(Y\mid A=0,X) \right].\) This allows us to estimate the ACE using
-the observed data. However, conditional exchangeability and
-consistency cannot be fully checked using
-our dataset.
-
-% ==================================================
-% 3. Methods
-% ==================================================
-
-\section{Methods and Main Results}
+\section{Methods}
 
 \subsection{Data Cleaning and Preprocessing}
 
-We merge the NHANES files using the
-participant ID (SEQN). Responses such as ``refused'' and
-``don't know'' are treated as missing
-values based on the coding rules of
-each variable. Binary variables are coded as 0 or 1,
-and categorical variables are converted
-into factors with reference levels. Table~\ref{tab:sample} shows the number
-of participants after each step of
-sample selection.
-
-\begin{table}[!htbp]
-\centering
-\caption{Sample selection}
-\label{tab:sample}
-
-\begin{tabular}{lr}
-\toprule
-Selection criteria & Sample size\\
-\midrule
-Original NHANES dataset & 11,933\\
-Completed MEC examination & 8,860\\
-Age $\geq 20$ years & 6,064\\
-Not identified as pregnant & 6,023\\
-Social jetlag observed & 5,885\\
-Complete PHQ-9 responses & 5,064\\
-Complete covariate information & 4,307\\
-\bottomrule
-\end{tabular}
-
-\end{table}
-
-Among the 5,064 participants with observed
-treatment and outcome, 757 participants
-are excluded because of missing covariates. Income-to-poverty ratio and food insecurity
-have the highest percentages of missing
-values, at 11.8\% and 6.3\%, respectively. We use complete-case analysis for all
-the following methods. The final sample contains 4,307 participants,
-including 1,730 treated participants and
-2,577 control participants.
+We merged the NHANES component files by the participant identifier (SEQN). Following
+each variable's coding rules, responses of "refused" and "don't know" were set to
+missing. Binary variables were coded as 0 or 1, and categorical variables were converted
+to factors with a specified reference level. Of the 11933 participants in the original data, 8860 completed the examination. We restricted the sample to adults aged 20 years or older
+(n = 6064) and excluded participants identified as pregnant (n = 6023). Among these,
+5885 had observed social jetlag, and 5064 also had complete PHQ-9 responses. We excluded
+a further 757 participants (14.9\%) because of missing covariates. The income-to-poverty
+ratio (11.8\%) and food insecurity (6.3\%) had the highest proportions of missing values.
+All subsequent analyses used the resulting complete-case sample of 4307 participants: 1730 in the treated group and 2577 in the control group.
 
 % ==================================================
 % 3.2 Causal Analysis Methods
@@ -222,90 +139,38 @@ including 1,730 treated participants and
 
 \subsubsection{Naive Estimator}
 
-We first calculate the difference in mean
-PHQ-9 scores between the treated and
-control groups:
-
-\[
-\hat\tau_{\mathrm{naive}}
-=
-\frac{\sum_{i=1}^{n}A_iY_i}
-{\sum_{i=1}^{n}A_i}
--
-\frac{\sum_{i=1}^{n}(1-A_i)Y_i}
-{\sum_{i=1}^{n}(1-A_i)}.
-\]
-
-This is equivalent to fitting the
-linear regression model \(E(Y_i\mid A_i)=\beta_0+\beta_1A_i.\)
-
-The estimated coefficient $\hat\beta_1$
-is the naive estimate. Since no covariates are included in
-this model, the estimate represents
-the unadjusted association rather
-than the causal effect.
+We first calculated the naive estimate from the unadjusted linear regression model
+\begin{equation}
+  E(Y_i \mid A_i) = \beta_0 + \beta_1 A_i
+\end{equation}
+where $\hat\tau_{\mathrm{naive}} := \hat\beta_1$ is the difference in mean PHQ-9
+score between the treated and control groups. Since no covariates were included
+in this model, $\hat\tau_{\mathrm{naive}}$ represented the unadjusted association between social jetlag and PHQ-9 score.
 
 % ==================================================
 % OAL
 % ==================================================
+\subsubsection{Propensity Score Estimation: Outcome-Adaptive Lasso}
 
-\subsubsection{Propensity Score Estimation:
-Outcome-Adaptive Lasso}
-
-The propensity score (PS) is defined as \(e(X_i)=P(A_i=1\mid X_i).\)
-
-We use outcome-adaptive lasso (OAL)
-to estimate the propensity scores
-\citep{shortreed2017}. The main idea of OAL is to give more
-importance to covariates that are
-related to the outcome. First, we fit a linear outcome model: \(E(Y_i\mid A_i,X_i) = \beta_0+\beta_AA_i+ \sum_{j=1}^{p}\beta_jX_{ij}.\) Let $\tilde\beta_j$ be the estimated
-coefficient for standardized
-covariate $j$. We define the penalty weight as \(\omega_j=|\tilde\beta_j|^{-\gamma}.\)
-
-If a covariate has a strong relationship
-with the outcome, $|\tilde\beta_j|$
-is large and the penalty is small. If a covariate has a weak relationship
-with the outcome, the penalty is large. Next, we fit a penalized logistic
-regression model: \(e(X_i)= \frac{\exp(\alpha_0+\alpha^TX_i)} {1+\exp(\alpha_0+\alpha^TX_i)}.\) The OAL estimator is obtained by
-minimizing
-
-\[
-\hat\alpha=
-\arg\min_{\alpha}
-\left\{
--\ell(\alpha)
-+
-\lambda_n
-\sum_{j=1}^{p}
-\omega_j|\alpha_j|
-\right\},
-\]
-
-where
-
-\[
-\ell(\alpha)
-=
-\sum_{i=1}^{n}
-\left[
-A_i\log e(X_i)
-+
-(1-A_i)\log\{1-e(X_i)\}
-\right].
-\]
-
-We consider different tuning parameters: \(\lambda_n=n^\delta, \qquad \gamma=2(3-\delta).\)
-
-The tuning parameters are selected
-by minimizing the weighted absolute
-mean difference (wAMD). The outcome is used to calculate
-the penalty weights, but it is not
-included as a predictor in the
-propensity score model. Finally, we obtain \(\hat e_i=\hat P(A_i=1\mid X_i).\)
-
-We use the OAL propensity scores
-for IPW, matching, stratification,
-and AIPW.
+The propensity score (PS) is defined as $e(X) := P(A = 1 \mid X)$
+\citep{rosenbaum1983}. We estimated the PS with the outcome-adaptive lasso (OAL)
+\citep{shortreed2017}, using the R package
+\texttt{oalasso} \citep{kabata2026oalasso}. OAL fits a lasso logistic regression of $A$ on the
+standardized covariates,
+\begin{equation}
+  \hat\alpha = \arg\min_{\alpha}
+  \left\{ -\ell(\alpha) + \lambda_n \sum_{j=1}^{p} \hat\omega_j |\alpha_j| \right\}
+\end{equation}
+where $\ell(\alpha)$ is the logistic log-likelihood and
+$\hat\omega_j := |\tilde\beta_j|^{-\gamma}$, with $\tilde\beta_j$ the coefficient
+of covariate $j$ in a linear regression of $Y$ on $A$ and the covariates. Thus,
+covariates strongly related to the outcome received a small penalty. The outcome
+was used only to set the penalty weights and was not a predictor in the PS model.
+Following \citet{shortreed2017}, we set $\lambda_n = n^{\delta}$ and
+$\gamma = 2(3 - \delta)$ over a grid of $\delta$ values, and selected the value
+that minimized the weighted absolute mean difference (wAMD) in covariates
+between groups. The estimated scores $\hat e_i$ were restricted to $[0.01, 0.99]$
+and used for IPW, matching, stratification, and AIPW.
 
 % ==================================================
 % IPW
@@ -313,393 +178,221 @@ and AIPW.
 
 \subsubsection{Inverse Probability Weighting (IPW)}
 
-IPW gives each participant a weight
-based on the estimated propensity
-score. The standard IPW weight is \(w_i= \frac{A_i}{\hat e_i} + \frac{1-A_i}{1-\hat e_i}.\) In this project, we use stabilized
-weights. Let \(\hat p=\frac{1}{n}\sum_{i=1}^{n}A_i.\) The stabilized weight is \(w_i^{SW} = \frac{A_i\hat p}{\hat e_i} + \frac{(1-A_i)(1-\hat p)} {1-\hat e_i}.\) To reduce the influence of extreme
-weights, we set the maximum weight
-to 10: \(w_i^*=\min(w_i^{SW},10).\)
+IPW gives each participant a weight based on the estimated propensity score. We
+used stabilized weights \citep{robins2000, cole2008}
+\begin{equation}
+  w_i^{SW} := \frac{A_i \hat p}{\hat e_i} + \frac{(1 - A_i)(1 - \hat p)}{1 - \hat e_i}
+\end{equation}
+where $\hat p$ is the proportion of treated participants. To reduce the influence
+of extreme weights, we set the maximum weight to 10 ($w_i^* := \min(w_i^{SW}, 10)$).
+We then fit the weighted marginal structural model (MSM)
+$E[Y(a)] = \beta_0 + \beta_1 a$ with the \texttt{svyglm()} function in the R
+package \texttt{survey} \citep{lumley2004}, and $\hat\beta_1$ is the IPW estimate
+of the ACE. Equivalently,
+\begin{equation}
+  \hat\tau_{\mathrm{IPW}} =
+  \frac{\sum_{i=1}^{n} w_i^* A_i Y_i}{\sum_{i=1}^{n} w_i^* A_i}
+  - \frac{\sum_{i=1}^{n} w_i^* (1 - A_i) Y_i}{\sum_{i=1}^{n} w_i^* (1 - A_i)}
+\end{equation}
+We checked covariate balance before and after weighting.
 
-We then fit a weighted marginal
-structural model (MSM): \(E[Y(a)]=\beta_0+\beta_1a.\)
 
-The estimated coefficient $\hat\beta_1$
-is the IPW estimate of the ACE. Equivalently,
-
-\[
-\hat\tau_{\mathrm{IPW}}
-=
-\frac{\sum_{i=1}^{n}w_i^*A_iY_i}
-{\sum_{i=1}^{n}w_i^*A_i}
--
-\frac{\sum_{i=1}^{n}w_i^*(1-A_i)Y_i}
-{\sum_{i=1}^{n}w_i^*(1-A_i)}.
-\]
-
-We check covariate balance before
-and after weighting to see whether
-the differences between the two
-groups are reduced.
-
-% ==================================================
-% Matching
-% ==================================================
 
 \subsubsection{Propensity Score Matching}
 
-We use one-to-one nearest-neighbor
-matching with replacement. Matching is performed using the
-logit of the estimated propensity
-score: \(L_i= \log\left( \frac{\hat e_i}{1-\hat e_i} \right).\) The distance between participants
-$i$ and $j$ is \(d(i,j)=|L_i-L_j|.\)
-
-For each participant, we find a
-participant in the opposite
-treatment group with the closest
-logit propensity score. We use a caliper of 0.2 standard
-deviations of the logit propensity
-score. Participants without a suitable
-match within the caliper are
-excluded. Let $\hat Y_i(1)$ and $\hat Y_i(0)$
-be the observed or estimated
-potential outcomes obtained from
-matching. The matching estimator has the form
-
-\[
-\hat\tau_{\mathrm{match}}
-=
-\frac{1}{n_m}
-\sum_{i=1}^{n_m}
-\left[
-\hat Y_i(1)-\hat Y_i(0)
-\right],
-\]
-
-where $n_m$ is the number of
-participants retained for matching. We use bias adjustment and set
-the estimand to ATE. However, removing participants
-without suitable matches may
-slightly change the target population.
-
-% ==================================================
-% Stratification
-% ==================================================
+We used one-to-one nearest-neighbor matching with replacement on the logit of
+the estimated propensity score ($L_i := \log\{\hat e_i/(1 - \hat e_i)\}$). For
+each participant, we found the participant in the opposite treatment group with
+the closest $L_i$. We used a caliper of 0.2 standard deviations of $L_i$
+\citep{austin2011}, and participants without a match within the caliper were
+excluded. Let $\hat Y_i(a) := Y_i$ if $A_i = a$, and otherwise let $\hat Y_i(a)$
+be the outcome of the matched participant. The matching estimator is
+\begin{equation}
+  \hat\tau_{\mathrm{match}} = \frac{1}{n_m} \sum_{i=1}^{n_m}
+  \left\{ \hat Y_i(1) - \hat Y_i(0) \right\}
+\end{equation}
+where $n_m$ is the number of participants retained after matching. We set the
+estimand to the ACE and used the regression bias adjustment of
+\citet{abadie2011} on $L_i$, with the \texttt{Match()} function in the R package
+\texttt{Matching} \citep{sekhon2011}. Removing participants without suitable matches may slightly change the target population.
 
 \subsubsection{Propensity Score Stratification}
 
-We divide participants into five
-strata using the quintiles of
-the estimated propensity scores. Within each stratum, we compare
-the mean PHQ-9 scores between
-the treated and control groups. For stratum $k$, \(\hat\tau_k=\bar Y_{1k}-\bar Y_{0k},\) where $\bar Y_{1k}$ and $\bar Y_{0k}$
-are the mean outcomes for the
-treated and control groups within
-stratum $k$, respectively. The overall estimate is
+We divided participants into five strata using the quintiles of the estimated
+propensity scores \citep{rosenbaum1984}. Within each stratum $k$, we compared the
+mean PHQ-9 scores of the treated and control groups,
+$\hat\tau_k := \bar Y_{1k} - \bar Y_{0k}$. The overall estimate is
+\begin{equation}
+  \hat\tau_{\mathrm{strat}} = \sum_{k=1}^{5} \frac{n_k}{n} \hat\tau_k
+\end{equation}
+where $n_k$ is the number of participants in stratum $k$ \citep{lunceford2004}.
 
-\[
-\hat\tau_{\mathrm{strat}}
-=
-\sum_{k=1}^{5}
-\frac{n_k}{n}
-(\bar Y_{1k}-\bar Y_{0k}),
-\]
+\subsubsection{Augmented Inverse Probability Weighting (AIPW)}
 
-where $n_k$ is the number of
-participants in stratum $k$.
+AIPW combines the propensity score model and the outcome regression model
+\citep{robins1994, lunceford2004}. Let $m_a(X) := E(Y \mid A = a, X)$ for
+$a \in \{0, 1\}$. We used the OAL propensity scores $\hat e_i$ and fit separate
+linear regression models in the treated and control groups on the covariate
+terms selected by OAL, which gave $\hat m_1(X_i)$ and $\hat m_0(X_i)$ for each
+participant. The AIPW estimator is
+\begin{equation}
+  \hat\tau_{\mathrm{AIPW}} = \frac{1}{n} \sum_{i=1}^{n}
+  \left[ \hat m_1(X_i) - \hat m_0(X_i)
+  + \frac{A_i\{Y_i - \hat m_1(X_i)\}}{\hat e_i}
+  - \frac{(1 - A_i)\{Y_i - \hat m_0(X_i)\}}{1 - \hat e_i} \right]
+\end{equation}
+The first part is the difference between the two outcome predictions, and the
+remaining terms use the propensity scores to correct the prediction errors. AIPW
+is doubly robust: it is consistent if either the propensity score model or the
+outcome regression models are correctly specified \citep{bang2005}.
 
-% ==================================================
-% AIPW
-% ==================================================
 
-\subsubsection{Augmented Inverse Probability
-Weighting (AIPW)}
-
-AIPW combines the propensity score
-model and the outcome regression
-model. Let \(e(X)=P(A=1\mid X)\)
-
-and \(m_a(X)=E(Y\mid A=a,X), \qquad a\in\{0,1\}.\)
-
-We use OAL to estimate the
-propensity scores. We also fit separate linear
-regression models in the treated
-and control groups using the
-covariate terms selected by OAL. For each participant, we obtain \(\hat m_1(X_i) \quad\text{and}\quad \hat m_0(X_i).\)
-
-The AIPW estimator is
-
-\begin{align*}
-\hat\tau_{\mathrm{AIPW}}
-=
-\frac{1}{n}\sum_{i=1}^{n}
-\bigg[
-&\hat m_1(X_i)-\hat m_0(X_i)\\
-&+
-\frac{A_i\{Y_i-\hat m_1(X_i)\}}
-{\hat e_i}\\
-&-
-\frac{(1-A_i)\{Y_i-\hat m_0(X_i)\}}
-{1-\hat e_i}
-\bigg].
-\end{align*}
-
-The first part is the difference
-between the two outcome predictions. The remaining terms use the
-propensity scores to correct
-the prediction errors. AIPW is a doubly robust estimator.
-Under the causal assumptions and
-appropriate regularity conditions,
-it is consistent if either the
-propensity score model or the
-outcome regression models are
-correctly specified.
 
 % ==================================================
 % TMLE
 % ==================================================
 
-\subsubsection{Super Learner and Targeted
-Maximum Likelihood Estimation (TMLE)}
+\subsubsection{Super Learner and Targeted Maximum Likelihood Estimation (TMLE)}
 
-For TMLE, we use Super Learner
-to estimate both the outcome
-regression and propensity score
-models. We define \(Q(A,X)=E(Y\mid A,X)\)
+We also estimated the ACE with targeted maximum likelihood estimation (TMLE)
+\citep{vanderlaan2006}, using Super Learner \citep{vanderlaan2007} to estimate
+both the outcome regression $m_a(X)$ and the propensity score $e(X)$. Super
+Learner combines the predictions of $L$ candidate learners as
+$\hat f_{\mathrm{SL}}(X) = \sum_{l=1}^{L} \alpha_l \hat f_l(X)$, with
+$\alpha_l \geq 0$ and $\sum_{l=1}^{L} \alpha_l = 1$, where the weights were
+selected by cross-validation to minimize prediction error. Our library contained
+four learners: the mean model, a generalized linear model (GLM), a penalized GLM
+\citep{friedman2010}, and a random forest \citep{breiman2001}. All 30 candidate
+covariates were included in the models. To reduce overfitting, we used five-fold
+cross-fitting \citep{zheng2011}: for each fold, the models were trained on the
+other four folds and used to predict for the participants in the held-out fold.
+This gave $\tilde m_1(X_i)$, $\tilde m_0(X_i)$, and $\tilde e_i := \tilde e(X_i)$
+for every participant, where the tilde distinguishes the Super Learner estimates
+from those used in the earlier estimators. The estimated propensity scores were
+restricted to $[0.01, 0.99]$.
 
-and \(g(X)=P(A=1\mid X).\)
+For the targeting step, we rescaled the PHQ-9 score to $[0, 1]$
+\citep{gruber2010}, and $Y$ and $\tilde m_a$ refer to this scale in the rest of
+this paragraph. We updated the initial outcome predictions with the fluctuation
+model
+\begin{equation}
+  \operatorname{logit} \tilde m_{a,\epsilon}(X)
+  = \operatorname{logit} \tilde m_a(X) + \epsilon H_a(X)
+\end{equation}
+where $H_1(X) := 1/\tilde e(X)$ and $H_0(X) := -1/\{1 - \tilde e(X)\}$ form the
+clever covariate. We estimated $\epsilon$ by a logistic regression of $Y_i$ on
+$H_{A_i}(X_i)$ with offset $\operatorname{logit} \tilde m_{A_i}(X_i)$, and set
+$\tilde m_a^* := \tilde m_{a,\hat\epsilon}$. Thus, the targeting step used the
+estimated propensity scores to correct the initial outcome predictions.
 
-\textbf{Step 1: Super Learner.} Super Learner combines predictions
-from different models. In our analysis, we use four learners:
-
-\begin{itemize}
-\item Mean model;
-\item Generalized linear model (GLM);
-\item Penalized GLM;
-\item Random forest.
-\end{itemize}
-
-All 30 candidate covariates are
-included in the models. The Super Learner prediction is \(\hat f_{\mathrm{SL}}(X) = \sum_{l=1}^{L} \alpha_l\hat f_l(X),\) where \(\alpha_l\geq0, \qquad \sum_{l=1}^{L}\alpha_l=1.\) The weights are selected using
-cross-validation to minimize
-the prediction error. We use five-fold cross-fitting. For each fold, we train the
-models using the other four folds
-and make predictions for the
-participants in the held-out fold. This helps reduce overfitting. After cross-fitting, we obtain \(\hat Q(1,X_i),\quad \hat Q(0,X_i),\quad \hat g(X_i).\)
-
-The estimated propensity scores
-are restricted to $[0.01,0.99]$.
-
-\textbf{Step 2: Targeting.} The PHQ-9 outcome is scaled to
-the interval $[0,1]$ for the
-targeting step. Let $\hat Q_s(A,X)$ denote the
-initial outcome prediction on
-this scale. We define the clever covariate as \(H(A_i,X_i) = \frac{A_i}{\hat g(X_i)} - \frac{1-A_i}{1-\hat g(X_i)}.\) We update the initial outcome
-regression using
-
-\[
-\operatorname{logit}
-\hat Q_{s,\epsilon}(A_i,X_i)
-=
-\operatorname{logit}
-\hat Q_s(A_i,X_i)
-+
-\epsilon H(A_i,X_i).
-\]
-
-After estimating $\epsilon$,
-the updated outcome prediction is
-
-\[
-\hat Q_s^*(A_i,X_i)
-=
-\operatorname{expit}
-\left[
-\operatorname{logit}\hat Q_s(A_i,X_i)
-+
-\hat\epsilon H(A_i,X_i)
-\right].
-\]
-
-This step uses the estimated
-propensity scores to correct
-the initial outcome predictions.
-
-\textbf{Step 3: Estimation of the ACE.} After converting the predictions
-back to the original PHQ-9 scale,
-we calculate
-
-\[
-\hat\tau_{\mathrm{TMLE}}
-=
-\frac{1}{n}\sum_{i=1}^{n}
-\left[
-\hat Q^*(1,X_i)-\hat Q^*(0,X_i)
-\right].
-\]
-
-TMLE is also a doubly robust
-estimator under appropriate
-conditions. Using Super Learner allows us
-to consider nonlinear relationships
-without relying only on linear
-regression models.
+After converting $\tilde m_a^*$ back to the original PHQ-9 scale, we calculated
+\begin{equation}
+  \hat\tau_{\mathrm{TMLE}}
+  = \frac{1}{n} \sum_{i=1}^{n} \left\{ \tilde m_1^*(X_i) - \tilde m_0^*(X_i) \right\}
+\end{equation}
+TMLE is also a doubly robust estimator under appropriate conditions \citep{vanderlaan2006}. Using Super Learner allowed us to consider nonlinear
+relationships without relying only on linear regression models.
 
 % ==================================================
 % Balance
 % ==================================================
 
-\subsubsection{Propensity Score Overlap
-and Covariate Balance}
+\subsubsection{Propensity Score Overlap and Covariate Balance}
 
-We compare the distributions of
-the estimated propensity scores
-between the treated and control
-groups. If the two groups have little
-overlap, it may be difficult
-to estimate the causal effect
-for some participants. We use the absolute standardized
-mean difference (ASMD) to check
-covariate balance. For covariate $X_j$, \(ASMD_j= \frac{|\bar X_{1j,w}-\bar X_{0j,w}|} {s_{1j}},\) where $\bar X_{1j,w}$ and
-$\bar X_{0j,w}$ are the weighted
-means in the treated and control
-groups, respectively. Here, $s_{1j}$ is the unweighted
-standard deviation in the treated
-group. For categorical variables, we
-calculate ASMD separately for
-each category. We use an ASMD below 0.1 as
-the criterion for good balance.
+We compared the distributions of the estimated propensity scores $\hat e_i$
+between the treated and control groups, since limited overlap may make it
+difficult to estimate the causal effect for some participants
+\citep{austin2015}. We assessed covariate balance with the absolute
+standardized mean difference (ASMD) \citep{austin2009}. For covariate $X_j$,
+$\mathrm{ASMD}_j := |\bar X_{1j,w} - \bar X_{0j,w}| / s_{1j}$, where
+$\bar X_{1j,w}$ and $\bar X_{0j,w}$ are the weighted means in the treated and
+control groups and $s_{1j}$ is the unweighted standard deviation in the treated
+group. For categorical variables, we calculated the ASMD separately for each
+category. We used an ASMD below 0.1 as the criterion for good balance
+\citep{austin2009}.
 
 % ==================================================
 % 3.3 Inference
 % ==================================================
 
-\subsection{Inference}
+\subsection{Statistical Inference}
 
-For IPW, stratification, and AIPW,
-we use nonparametric bootstrap
-to estimate the standard errors. We generate $B=500$ bootstrap
-samples by sampling participants
-with replacement. For each bootstrap sample, we
-refit the OAL model, estimate
-the propensity scores, and
-calculate the three effect
-estimates. Let $\hat\tau^{(b)}$ be the
-estimate from bootstrap sample
-$b$. The bootstrap standard error is
-
-\[
-\widehat{SE}_{\mathrm{boot}}
-=
-\sqrt{
-\frac{1}{B-1}
-\sum_{b=1}^{B}
-(\hat\tau^{(b)}-\bar{\hat\tau})^2
-},
-\]
-
-where \(\bar{\hat\tau} = \frac{1}{B} \sum_{b=1}^{B}\hat\tau^{(b)}.\) Refitting the OAL model in each
-bootstrap sample helps account
-for the uncertainty from variable
-selection and propensity score
-estimation. For matching, we use the
-Abadie--Imbens standard error
-returned by the matching procedure. For TMLE, we use the influence-function
-standard error. The estimated influence function
-on the original outcome scale is
-
-\begin{align*}
-D_i
-={}&H(A_i,X_i)
-\{Y_i-\hat Q^*(A_i,X_i)\}\\
-&+\hat Q^*(1,X_i)-\hat Q^*(0,X_i)
--\hat\tau_{\mathrm{TMLE}}.
-\end{align*}
-
-The 95\% Wald confidence interval
-is calculated as \(\hat\tau\pm1.96\widehat{SE}.\) We also calculate percentile
-bootstrap confidence intervals
-for IPW, stratification, and AIPW. All analyses are conducted in R.
-
+For IPW, stratification, and AIPW, we estimated the standard errors with the bootstrap \citep{efron1993}. We drew $B = 500$ bootstrap samples
+of participants with replacement. In each sample, we refit the OAL model,
+re-estimated the propensity scores, and recalculated the three estimates. With
+$\hat\tau^{(b)}$ the estimate from bootstrap sample $b$, the bootstrap standard
+error was
+\begin{equation}
+  \widehat{SE}_{\mathrm{boot}} = \sqrt{\frac{1}{B-1}\sum_{b=1}^{B}
+  \bigl(\hat\tau^{(b)} - \bar{\tau}^{*}\bigr)^2}
+\end{equation}
+where $\bar{\tau}^{*} := B^{-1}\sum_{b=1}^{B}\hat\tau^{(b)}$. Refitting the OAL
+model in each sample accounted for the uncertainty from variable selection and
+propensity score estimation. For matching, we used the Abadie--Imbens standard
+error \citep{abadie2006} from the R package \texttt{Matching}
+\citep{sekhon2011}. For TMLE, we used the influence-function standard error
+\citep{vanderlaan2011}. The estimated influence function on the original
+outcome scale is
+\begin{equation}
+\begin{split}
+  D_i := {}& H_{A_i}(X_i)\{Y_i - \tilde m^*_{A_i}(X_i)\} + \tilde m^*_1(X_i) - \tilde m^*_0(X_i) - \hat\tau_{\mathrm{TMLE}}
+\end{split}
+\end{equation}
+and the standard error was $\{\widehat{\mathrm{var}}(D_i)/n\}^{1/2}$. We
+calculated 95\% Wald confidence intervals as $\hat\tau \pm 1.96\,\widehat{SE}$. All analyses were conducted in R.
 % ==================================================
 % 4. Results
 % ==================================================
 
-\subsection{Main Results}
+\section{Main Results}
 
-\subsubsection{Descriptive Analysis}
+\subsection{Descriptive Statistics}
 
-Our final sample includes 4,307
-participants. Among them, 1,730 participants
-(40.2\%) have social jetlag of
-at least one hour, and 2,577
-participants (59.8\%) have social
-jetlag of less than one hour. Table~\ref{tab:baseline} shows
-selected characteristics of
-the two groups.
+Our final sample included 4307 participants. Among them, 1730 participants
+(40.2\%) had social jetlag of at least one hour (treated group), and 2577
+participants (59.8\%) had social jetlag of less than one hour (control group).
+Table~\ref{tab:baseline} shows selected characteristics of the two groups.
+Participants in the treated group were younger and more likely to be working
+than those in the control group. Food insecurity was also more common in the
+treated group. These differences show why we need to adjust for potential
+confounders.
 
 \begin{table}[!htbp]
 \centering
-\caption{Participant characteristics
-by social jetlag status}
+\caption{Selected characteristics of National Health and Nutrition Examination
+Survey (NHANES) 2021--2023 participants by social jetlag (SJL) status
+($n = 4307$). Continuous variables are summarized as mean (standard deviation,
+SD) and binary variables as $n$ (\%).}
 \label{tab:baseline}
-
 \small
-
 \begin{tabular}{lcc}
 \toprule
-Characteristic
-& SJL $<1$ h
-& SJL $\geq1$ h\\
-
-& ($n=2577$)
-& ($n=1730$)\\
+Characteristic & Control (SJL $<1$ h) & Treated (SJL $\geq 1$ h)\\
+               & ($n = 2577$)          & ($n = 1730$)\\
 \midrule
-
-Age, mean (SD)
-&59.53 (15.43)
-&45.09 (15.07)\\ Female, n (\%)
-&1428 (55.4)
-&928 (53.6)\\ Non-Hispanic White, n (\%)
-&1803 (70.0)
-&934 (54.0)\\ Married, n (\%)
-&1479 (57.4)
-&888 (51.3)\\ Income-to-poverty ratio, mean (SD)
-&3.13 (1.62)
-&2.98 (1.67)\\ Food insecurity, n (\%)
-&372 (14.4)
-&379 (21.9)\\ Health insurance, n (\%)
-&2464 (95.6)
-&1549 (89.5)\\ Working, n (\%)
-&1092 (42.4)
-&1337 (77.3)\\ Retired, n (\%)
-&1002 (38.9)
-&86 (5.0)\\ Full-time employment, n (\%)
-&817 (31.7)
-&1162 (67.2)\\ Hypertension, n (\%)
-&1597 (62.0)
-&845 (48.8)\\ PHQ-9 score, mean
-&3.709
-&4.411\\
-
+Age in years, mean (SD)             & 59.53 (15.43) & 45.09 (15.07)\\
+Female, $n$ (\%)                    & 1428 (55.4)   & 928 (53.6)\\
+Non-Hispanic White, $n$ (\%)        & 1803 (70.0)   & 934 (54.0)\\
+Married, $n$ (\%)                   & 1479 (57.4)   & 888 (51.3)\\
+Income-to-poverty ratio, mean (SD)  & 3.13 (1.62)   & 2.98 (1.67)\\
+Food insecurity, $n$ (\%)           & 372 (14.4)    & 379 (21.9)\\
+Health insurance, $n$ (\%)          & 2464 (95.6)   & 1549 (89.5)\\
+Working, $n$ (\%)                   & 1092 (42.4)   & 1337 (77.3)\\
+Retired, $n$ (\%)                   & 1002 (38.9)   & 86 (5.0)\\
+Full-time employment, $n$ (\%)      & 817 (31.7)    & 1162 (67.2)\\
+Hypertension, $n$ (\%)              & 1597 (62.0)   & 845 (48.8)\\
 \bottomrule
 \end{tabular}
-
 \end{table}
 
-Participants in the treated group
-are younger and more likely to
-be working than those in the
-control group. Food insecurity is also more
-common in the treated group. These differences show why we
-need to adjust for potential
-confounders. The full descriptive table is
-included in the Appendix.
-
-% Figure 1: Histograms
+Figure~\ref{fig:distributions} shows the distributions of social jetlag and
+PHQ-9 scores. Both variables were right-skewed, with most participants having
+relatively low values. Before adjusting for covariates, participants in the
+treated group had higher PHQ-9 scores on average (mean 4.411 vs 3.709,
+Figure~\ref{fig:boxplot}).
 
 \begin{figure}[!htbp]
 \centering
-
 \begin{subfigure}[t]{0.48\textwidth}
     \centering
     \includegraphics[width=\linewidth]{hist_sjl.png}
@@ -709,442 +402,180 @@ included in the Appendix.
 \hfill
 \begin{subfigure}[t]{0.48\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{hist_phq9.png}
-    \caption{PHQ-9 score}
-    \label{fig:hist_phq9}
-\end{subfigure}
-
-\caption{Distributions of social jetlag
-and PHQ-9 scores.}
-
-\label{fig:histograms}
-
-\end{figure}
-
-Figure~\ref{fig:histograms} shows the
-distributions of social jetlag and
-PHQ-9 scores. Both variables are right-skewed,
-with most participants having
-relatively low values.
-
-\subsubsection{Naive Estimate}
-
-The mean PHQ-9 score is 3.709
-in the control group and 4.411
-in the treated group. The naive estimate is \(\hat\tau_{\mathrm{naive}} = 4.411-3.709=0.702.\) The standard error is 0.144,
-and the 95\% confidence interval
-is $(0.420,0.985)$. The difference is statistically
-significant, with $p<0.001$.
-
-% Figure 2: PHQ-9 boxplot
-
-\begin{figure}[!htbp]
-    \centering
-    \includegraphics[width=0.48\textwidth]
-    {box_phq9_sjl.png}
-    \caption{PHQ-9 scores by social jetlag status.}
+    \includegraphics[width=\linewidth]{box_phq9_sjl.png}
+    \caption{PHQ-9 score by social jetlag status}
     \label{fig:boxplot}
+\end{subfigure}
+\caption{Distributions of social jetlag (SJL) and Patient Health
+Questionnaire-9 (PHQ-9) depression score in the analytic sample ($n = 4307$).
+(a) Histogram of SJL in hours, the vertical dash line represents the 1h cutoff. (b) Box plots of PHQ-9 score (range 0--27) in the
+control (SJL $< 1$ h) and treated (SJL $\geq 1$ h) groups.}
+\label{fig:distributions}
 \end{figure}
 
-Before adjusting for covariates,
-participants with social jetlag
-of at least one hour have higher
-PHQ-9 scores on average. However, this difference may be
-partly explained by confounding.
+\subsection{Propensity Score Estimation and Diagnostics}
 
-\subsubsection{Outcome-Adaptive Lasso}
+After coding the categorical variables, the 30 candidate covariates gave 40
+model-matrix columns. The selected tuning parameters were $\delta = -10$,
+$\gamma = 26$ and $\lambda_n = n^{-10}$, and the selected OAL model had a wAMD
+of approximately 0.201. OAL retained 34 of the 40 candidate terms. The six
+excluded terms were Mexican American ethnicity, high school/GED education, May--October examination season, usual place of healthcare, hours worked, and
+cancer. These terms had relatively small estimated associations with the
+outcome.
 
-After coding the categorical
-variables, the 30 candidate
-covariates give 40 model-matrix
-columns. The selected tuning parameters are \(\delta=-10, \qquad \gamma=26, \qquad \lambda_n=n^{-10}.\) The selected OAL model has a
-wAMD of approximately 0.201. The OAL output reports that
-34 out of 40 candidate terms
-are retained. The six terms reported as excluded
-are Mexican American ethnicity,
-high school/GED education,
-May--October examination season,
-usual place of healthcare,
-hours worked, and cancer. These terms have relatively
-small estimated associations
-with the outcome. However, this does not mean
-that they cannot be confounders.
+Figure~\ref{fig:overlap} shows the distributions of the estimated OAL propensity
+scores $\hat e_i$. The treated group generally had higher propensity scores than
+the control group. However, the two distributions overlapped, suggesting that
+participants with similar propensity scores could be found in both groups. Figure~\ref{fig:weights} shows the stabilized weights after capping at 10. For stratification, both treatment groups were represented in all five propensity score strata (Figure~\ref{fig:strata}). The number of treated
+participants increased across strata, from 52 of 862 in the lowest quintile (Q1) to 605 of 862 in the highest (Q5).
 
-% Figure 3: OAL path
 
-\begin{figure}[!htbp]
-    \centering
-    \includegraphics[width=0.48\textwidth]
-    {oal_path.png}
-    \caption{Outcome-adaptive lasso tuning path.}
-    \label{fig:oal}
-\end{figure}
-
-Figure~\ref{fig:oal} shows the
-OAL tuning results.
-
-\subsubsection{Propensity Score Overlap and Weights}
-
-Figure~\ref{fig:overlap} shows the
-distributions of the estimated
-OAL propensity scores. The treated group generally has
-higher propensity scores than
-the control group. However, there is overlap between
-the two groups, suggesting that
-participants with similar propensity
-scores can be found in both groups.
-
-% Figure 4: PS overlap and weights
-
-\begin{figure}[!htbp]
+\begin{figure}[H]
 \centering
-
-\begin{subfigure}[t]{0.49\textwidth}
+\begin{subfigure}[t]{0.45\textwidth}
     \centering
-    \includegraphics[width=\linewidth]
-    {ps_overlap.png}
+    \includegraphics[width=\linewidth]{ps_overlap.png}
     \caption{Propensity score overlap}
     \label{fig:overlap}
 \end{subfigure}
 \hfill
-\begin{subfigure}[t]{0.49\textwidth}
+\begin{subfigure}[t]{0.45\textwidth}
     \centering
-    \includegraphics[width=\linewidth]
-    {weights_box.png}
-    \caption{Distribution of weights}
+    \includegraphics[width=\linewidth]{weights_box.png}
+    \caption{Stabilized weights}
     \label{fig:weights}
 \end{subfigure}
 
-\caption{Propensity score and weight diagnostics.}
-\label{fig:diagnostics}
+\vspace{8pt}
 
+\begin{subfigure}[t]{0.6\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{ps_strata_box.png}
+    \caption{Propensity score by stratum}
+    \label{fig:strata}
+\end{subfigure}
+\caption{Diagnostics for the outcome-adaptive lasso (OAL) propensity score (PS)
+model. (a) Distributions of the estimated PS in the treated (social jetlag
+$\geq 1$ h) and control (social jetlag $< 1$ h) groups. (b) Distribution of the
+stabilized inverse probability weights after capping at 10. (c) Estimated PS
+within each of the five strata defined by PS quintiles (Q1--Q5).}
+\label{fig:diagnostics}
 \end{figure}
 
-We also check the distribution
-of the stabilized weights. A maximum weight of 10 is used
-to reduce the influence of
-extreme weights. These plots help us check
-practical positivity, although
-they cannot prove that positivity
-holds for every covariate pattern.
+Figure~\ref{fig:loveplot} shows covariate balance before and after IPW. Before weighting, 26 of the 46 covariate-level comparisons had ASMD values of at least 0.1, and 14 had values of at least 0.2. The largest imbalances were in retirement status, age, and work-related variables. After IPW, the ASMD values became much smaller, showing that weighting improved balance for the measured covariates.
 
-\subsubsection{Covariate Balance}
-
-Before weighting, there are
-large differences between
-the two groups. Table~\ref{tab:balance} shows
-the covariates with some of
-the largest ASMD values.
-
-\begin{table}[!htbp]
-\centering
-\caption{Selected ASMD values before weighting}
-\label{tab:balance}
-
-\begin{tabular}{lc}
-\toprule
-Covariate & ASMD\\
-\midrule
-Retired & 1.560\\
-Age & 0.958\\
-Working & 0.833\\
-Days worked per week & 0.794\\
-Hours worked & 0.759\\
-Full-time employment & 0.755\\
-Cancer & 0.536\\
-Arthritis & 0.465\\
-Cardiovascular disease & 0.397\\
-\bottomrule
-\end{tabular}
-
-\end{table}
-
-Among the 46 covariate-level
-comparisons, 26 have ASMD values
-of at least 0.1 before weighting. Fourteen comparisons have ASMD
-values of at least 0.2.
-
-% Figure 5: Love plot
-
-\begin{figure}[!htbp]
+\begin{figure}[H]
     \centering
     \includegraphics[
-        width=0.48\textwidth,
-        height=0.40\textheight,
+        width=0.6\textwidth,
+        height=0.5\textheight,
         keepaspectratio
     ]{love_plot_cobalt.png}
-    \caption{Covariate balance before and after IPW.}
+    \caption{Covariate balance before and after inverse probability weighting
+    (IPW) with the OAL propensity scores. Each point is the
+    absolute standardized mean difference (ASMD) between the treated and control groups for one covariate level. An ASMD below 0.1 (dash line) indicates adequate balance.}
     \label{fig:loveplot}
 \end{figure}
 
-Figure~\ref{fig:loveplot} compares
-the ASMD values before and after
-weighting. The differences between the
-two groups become much smaller
-after IPW. This shows that weighting improves
-balance for the measured covariates. However, good covariate balance
-does not mean that unmeasured
-confounding has been removed.
+For TMLE, the Super Learner gave GLM the largest average weight across the five
+cross-fitting folds, in both the outcome model (0.528) and the propensity score
+model (0.515), followed by random forest (0.394 and 0.377). Penalized GLM
+received small weights (0.078 and 0.107), and the mean model received none. This
+shows that both regression models and machine learning models contributed to
+the final predictions. The cross-fitted propensity scores $\tilde e_i$ ranged
+from 0.022 to 0.855 in the control group and from 0.032 to 0.862 in the treated
+group, so none of them needed to be truncated.
 
-\subsubsection{Inverse Probability Weighting}
+\subsection{Estimated Average Causal Effect}
 
-After weighting the participants
-using the stabilized propensity
-score weights, we fit the
-weighted marginal structural model. The IPW estimate is \(\hat\tau_{\mathrm{IPW}}=0.180.\) The bootstrap standard error
-is 0.170, and the 95\%
-confidence interval is \((-0.153,0.513).\)
-
-The estimate is much smaller
-than the naive estimate.
-
-\subsubsection{Propensity Score Matching}
-
-We use one-to-one nearest-neighbor
-matching with replacement and a
-caliper of 0.2 standard deviations. Four participants are excluded
-because they do not have a
-suitable match within the caliper. The matching output reports
-4,303 matched observations. The matching estimate is \(\hat\tau_{\mathrm{match}}=0.186.\) The Abadie--Imbens standard
-error is 0.224, and the 95\%
-confidence interval is \((-0.252,0.624).\)
-
-The matching estimate is similar
-to the IPW estimate.
-
-\subsubsection{Propensity Score Stratification}
-
-We divide participants into five
-strata based on the quintiles
-of their estimated propensity
-scores.
+Table~\ref{tab:ace} summarizes the estimates from all six methods, including the
+naive estimator. Before adjustment, the estimated difference in PHQ-9 scores was
+0.702 (95\% CI 0.420 to 0.985), and its confidence interval did not include
+zero. After adjustment, the estimates ranged from 0.103 (TMLE) to 0.298
+(stratification), much smaller than the naive estimate. All five adjusted
+estimates were positive, but their 95\% confidence intervals included zero. The
+IPW and matching estimates were similar (0.180 and 0.186). For matching, four
+participants were excluded because they did not have a suitable match within the
+caliper, which left 4303 matched observations.
 
 \begin{table}[!htbp]
 \centering
-\caption{Number of participants in each
-propensity score stratum}
-\label{tab:strata}
-
-\begin{tabular}{lrrr}
-\toprule
-Stratum & Control & Treated & Total\\
-\midrule
-Q1 & 810 & 52 & 862\\
-Q2 & 691 & 170 & 861\\
-Q3 & 471 & 390 & 861\\
-Q4 & 348 & 513 & 861\\
-Q5 & 257 & 605 & 862\\
-\midrule
-Total & 2577 & 1730 & 4307\\
-\bottomrule
-\end{tabular}
-
-\end{table}
-
-The proportion of treated
-participants increases from
-Q1 to Q5. Both treatment groups are
-represented in all five strata.
-
-% Figure 6: PS stratification
-
-\begin{figure}[!htbp]
-    \centering
-    \includegraphics[width=0.48\textwidth]
-    {ps_strata_box.png}
-    \caption{Propensity scores within each stratum.}
-    \label{fig:strata}
-\end{figure}
-
-Figure~\ref{fig:strata} shows the
-propensity score distributions
-within each stratum. The overall stratification estimate is \(\hat\tau_{\mathrm{strat}}=0.298.\) The bootstrap standard error
-is 0.166, and the 95\% confidence
-interval is \((-0.029,0.624).\)
-
-\subsubsection{Augmented Inverse Probability Weighting}
-
-For AIPW, we use the OAL propensity
-scores and separate linear outcome
-regression models for the two
-treatment groups. The estimated effect is \(\hat\tau_{\mathrm{AIPW}}=0.149.\) The bootstrap standard error
-is 0.174, and the 95\% confidence
-interval is \((-0.191,0.489).\)
-
-\subsubsection{Super Learner and TMLE}
-
-Table~\ref{tab:sl} shows the
-average Super Learner weights
-across the five cross-fitting
-folds.
-
-\begin{table}[!htbp]
-\centering
-\caption{Average Super Learner weights}
-\label{tab:sl}
-
-\begin{tabular}{lcc}
-\toprule
-Learner & Outcome model & PS model\\
-\midrule
-Mean model & 0.000 & 0.000\\
-GLM & 0.528 & 0.515\\
-Penalized GLM & 0.078 & 0.107\\
-Random forest & 0.394 & 0.377\\
-\bottomrule
-\end{tabular}
-
-\end{table}
-
-For both models, GLM receives
-the largest weight, followed
-by random forest. This shows that both regression
-models and machine learning
-models contribute to the
-final predictions. The cross-fitted propensity
-scores range from 0.022 to 0.855
-in the control group and from
-0.032 to 0.862 in the treated
-group. None of the propensity scores
-need to be truncated. After the targeting step,
-the estimated effect is \(\hat\tau_{\mathrm{TMLE}}=0.103.\) The influence-function standard
-error is 0.150, and the 95\%
-confidence interval is \((-0.191,0.398).\)
-
-\subsubsection{Comparison of ACE Estimates}
-
-Table~\ref{tab:ace} summarizes
-the results from all six methods,
-including the naive estimator.
-
-\begin{table}[!htbp]
-\centering
-\caption{Estimated effects of social jetlag
-on PHQ-9 scores}
+\caption{Estimated average causal effect of social jetlag of at least 1 hour on
+PHQ-9 score ($n = 4307$). SE: standard error; CI: confidence interval; IPW:
+inverse probability weighting; AIPW: augmented IPW; TMLE: targeted maximum
+likelihood estimation.}
 \label{tab:ace}
-
-\begin{tabular}{lcccc}
+\small
+\begin{tabular}{lrrcr}
 \toprule
 Method & Estimate & SE & 95\% CI & $p$-value\\
 \midrule
-
-Naive
-&0.702&0.144
-&(0.420, 0.985)
-&$<0.001$\\ IPW
-&0.180&0.170
-&($-0.153$, 0.513)
-&0.289\\ Matching
-&0.186&0.224
-&($-0.252$, 0.624)
-&0.405\\ Stratification
-&0.298&0.166
-&($-0.029$, 0.624)
-&0.074\\ AIPW
-&0.149&0.174
-&($-0.191$, 0.489)
-&0.390\\ TMLE
-&0.103&0.150
-&($-0.191$, 0.398)
-&0.491\\
-
+Naive          & $0.702$ & $0.144$ & $(0.420,\ 0.985)$  & $<0.001$\\
+IPW            & $0.180$ & $0.170$ & $(-0.153,\ 0.513)$ & $0.289$\\
+Matching       & $0.186$ & $0.224$ & $(-0.252,\ 0.624)$ & $0.405$\\
+Stratification & $0.298$ & $0.166$ & $(-0.029,\ 0.624)$ & $0.074$\\
+AIPW           & $0.149$ & $0.174$ & $(-0.191,\ 0.489)$ & $0.390$\\
+TMLE           & $0.103$ & $0.150$ & $(-0.191,\ 0.398)$ & $0.491$\\
 \bottomrule
 \end{tabular}
 
 \vspace{5pt}
-
 \begin{minipage}{0.95\textwidth}
 \footnotesize
-Note: The standard errors for IPW,
-stratification, and AIPW are obtained
-from 500 bootstrap samples. Matching
-uses the Abadie--Imbens standard error.
-TMLE uses the influence-function
-standard error.
+Note: CIs are Wald intervals. The SEs for IPW, stratification and AIPW were
+obtained from 500 bootstrap samples. Matching used the Abadie--Imbens SE, and
+TMLE used the influence-function SE.
 \end{minipage}
-
 \end{table}
 
-% Figure 7: Forest plot
-
-\begin{figure}[!htbp]
-    \centering
-    \includegraphics[width=0.48\textwidth]
-    {forest_ace.png}
-    \caption{Effect estimates and 95\% confidence
-    intervals across methods.}
-    \label{fig:forest}
-\end{figure}
-
-Before adjustment, the estimated
-difference in PHQ-9 scores is
-0.702, and its confidence interval
-does not include zero. After adjustment, the estimates
-range from 0.103 to 0.298. All five adjusted estimates are
-positive, but their 95\% confidence
-intervals include zero. We also calculate percentile
-bootstrap confidence intervals
-for three methods.
-
-\begin{table}[!htbp]
-\centering
-\caption{Percentile bootstrap confidence intervals}
-\label{tab:bootstrap}
-
-\begin{tabular}{lcc}
-\toprule
-Method & Lower bound & Upper bound\\
-\midrule
-IPW & $-0.118$ & 0.545\\
-Stratification & $-0.064$ & 0.565\\
-AIPW & $-0.137$ & 0.530\\
-\bottomrule
-\end{tabular}
-
-\end{table}
-
-All three percentile bootstrap
-confidence intervals also include
-zero. Overall, the results suggest
-that measured confounders may
-explain part of the original
-association between social
-jetlag and depressive symptoms.
-
+Overall, the results suggest that measured confounders may explain part of the
+original association between social jetlag and depressive symptoms.
 % ==================================================
 % 5. Discussion
 % ==================================================
 
-\FloatBarrier\section{Conclusion and Discussion}
+\section{Conclusion and Discussion}
 
-\subsection{Main Findings}
-The unadjusted difference in PHQ-9 scores was 0.702 points. After adjustment, the five estimates ranged from 0.103 to 0.298, and all 95\% confidence intervals included zero. Age, work status, income, and health conditions may explain part of the original association. We do not find clear evidence of a causal effect, but this does not establish that there is no effect.
+\subsection{Main Findings and Conclusion}
+The unadjusted difference in PHQ-9 scores was 0.702 points. After adjustment, the five estimates ranged from 0.103 to 0.298, and all 95\% confidence
+intervals included zero. Age, work status, income, and health conditions may explain part of the unadjusted association. Overall, adjustment substantially reduced the positive association between social jetlag and PHQ-9 score, and
+we did not find clear evidence of a causal effect of social jetlag on depressive symptoms in this sample. Given the cross-sectional design and possible unmeasured confounding, these results do not support a strong causal conclusion.
 
 \subsection{Strengths}
-We considered 30 candidate covariates, used OAL to estimate propensity scores, and checked overlap and balance. We compared five adjusted estimators, including two doubly robust methods. Super Learner allows nonlinear relationships, and cross-fitting helps reduce overfitting. The similar estimates suggest that our main finding does not depend on one method alone.
+We considered 30 candidate covariates, used OAL to estimate propensity scores, and checked overlap and balance. We compared five adjusted estimators, including two doubly robust methods, AIPW and TMLE. Super Learner allowed nonlinear relationships, and cross-fitting helped reduce overfitting. The estimates were similar across methods, which
+suggests that our main finding does not depend on a single method.
 
 \subsection{Limitations}
-\textbf{Cross-sectional data and unmeasured confounding.} Social jetlag and depressive symptoms were measured during the same survey period, so temporal order and reverse causality remain unclear. Chronotype, shift work, work stress, and previous mental health conditions may be unmeasured confounders. OAL cannot distinguish confounders from mediators or colliders.
+Our analysis has several limitations. First, social jetlag and depressive symptoms were measured during the same survey period, so the temporal order is
+unclear and reverse causation is possible. Chronotype, shift work, work stress, and previous mental health conditions may be unmeasured confounders. In addition, OAL cannot distinguish confounders from mediators or colliders, and adjusting for a mediator may bias the estimated
+effect \citep{schisterman2009}.
 
-\textbf{Measurement.} Self-reported sleep timing may contain measurement error. Dichotomizing social jetlag loses information, and different sleep schedules within a category may have different effects. PHQ-9 measures symptoms rather than a clinical diagnosis and includes a sleep-related question.
+Second, sleep timing was self-reported and may contain measurement error. In addition, NHANES asked about sleep on "weekdays or workdays" and on
+"weekends or non-workdays", so we could not separate
+workdays from free days as in the original definition of SJL. For participants who work on weekends or have irregular schedules, our measure may misclassify social jetlag. Dichotomizing social
+jetlag loses information, and different sleep schedules within the same category may have different effects. The PHQ-9 measures the severity of
+depressive symptoms, and one of its nine items asks about sleep.
 
-\textbf{Missing data and survey design.} Excluding 757 participants with missing covariates may introduce selection bias. We use propensity score weights, not NHANES sampling weights, and do not account for survey stratification or clustering. Neither the estimates nor their standard errors should be interpreted as survey-design-based results for the entire US adult population.
+Third, we performed a complete-case analysis and excluded 757 participants with missing covariates. If missingness was related to social jetlag, depressive symptoms, or the covariates, the complete-case estimates may differ from the ACE in the full eligible NHANES sample.
 
-\textbf{Estimation.} IPW can be sensitive to extreme weights; matching excludes four participants; stratification may leave residual confounding within strata. AIPW and TMLE depend on nuisance-model quality. Agreement across methods does not establish the identification assumptions.
+Finally, IPW can be sensitive to extreme weights, matching excluded four participants, and stratification may leave residual confounding
+within strata. AIPW and TMLE depend on the quality of the nuisance models. All five estimators rely on the identification assumptions in Section 2. We
+checked positivity through the overlap of the estimated propensity scores, but consistency, no interference, and ignorability assumptions cannot be
+verified from the observed data.
 
-\subsection{Future Work and Conclusion}
-Longitudinal data could clarify temporal order. Future work could examine continuous social jetlag, alternative cutoffs, effect differences by age or work status, multiple imputation, survey design, and sensitivity to unmeasured confounding. Overall, adjustment substantially reduces the positive association, but the cross-sectional design and potential unmeasured confounding prevent a strong causal conclusion.
+\subsection{Future Work}
+Several extensions could address the limitations above. First, longitudinal data could clarify the temporal order of social jetlag and depressive
+symptoms. Second, the exposure and outcome could be defined in other ways. Social jetlag could be treated as continuous \citep{kennedy2017} or
+dichotomized at alternative cutoffs, such as 2 hours. For the outcome, using the PHQ-8 score, which excludes the sleep item \citep{kroenke2009}, would
+remove the overlap between the exposure and the outcome, while a binary outcome defined by a PHQ-9 score of at least 10 would give the effect on the
+risk of moderate or more severe depressive symptoms. Third, multiple imputation could replace the complete-case analysis \citep{leyrat2019}.
+Combining the propensity score weights with the NHANES sampling weights would further extend the target to the ACE in the US adult population
+\citep{dugoff2014}. Finally, future work could examine whether the effect differs by age or work status and assess sensitivity to unmeasured
+confounding, for example with the E-value \citep{vanderweele2017}.
 
 \section{Contribution of Each Group Member}
 
-\textbf{Yunqian Liu:}
-[Describe actual contributions.]
-
-\textbf{Bilin Nong:}
-[Describe actual contributions.]
-
-\textbf{Both group members:}
-[Describe shared contributions.]
+We worked together to brainstorm ideas, pick the dataset, form the causal question, and plan the analysis. Bilin did the coding and also proofread and edited the report. Yunqian wrote the report and also checked and edited the code.
 
 
 \clearpage
