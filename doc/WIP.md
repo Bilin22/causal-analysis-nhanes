@@ -72,16 +72,18 @@ US adults? Data: NHANES 2021–2023. The full plan is in `doc/method.md`.
   kept as is) now sits in our template: same preamble plus `placeins`, citations from
   `references.bib`, and the R knits attached by `\attachRmd`. Every number in its tables and text
   matches the result files (`results/`, plus a rerun of the strata and sample-flow code).
+- **Final Overleaf edits synced** into `report/`: "control" became "untreated" throughout, the
+  member contributions are filled in, and the attached knits match `scripts/*.pdf`. The main text
+  now ends on page 11, within the 15-page limit. No reported number changed.
 
 ## 2. TODOs
 
 1. Finish `scripts/analysis.Rmd`: the step 9 report tables (Table 1, matched and per-stratum
    balance) are not built yet.
-2. Finish the report (`report/main.tex`):
-   - The main text runs to page 16, so cut it to 15 pages or fewer.
-   - Fill in the member contributions.
-   - Fix three overfull lines with long inline math: the Super Learner paragraph, the
-     stratification estimate and the IPW estimate.
+2. Small report fixes (`report/main.tex`, on Overleaf):
+   - One overfull line (21 pt) at the AIPW estimator equation.
+   - Typos: "untreated" should be capitalized in the Table 1 header, and "helped proofreading and
+     editting" in the contributions should read "helped proofread and edit".
 
 ## 3. Findings
 
