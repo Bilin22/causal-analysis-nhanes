@@ -374,8 +374,7 @@ write.csv(print(t1, printToggle = FALSE), file.path(res_dir, "table1.csv"))
 
 ## 9.3 Balance before weighting (w = 1)
 
-`std.diff` from `reference/causal_analysis_guide.md` §5.2: absolute mean difference divided by the
-treated-group SD. Factors give one ASMD per level. < 0.1 good, < 0.2 acceptable.
+
 
 ```{r eda-balance}
 std.diff <- function(u, z, w) {

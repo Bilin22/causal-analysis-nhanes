@@ -116,11 +116,6 @@ round(summary(lm(phq9_score ~ sjl_ge1h, data = ds))$coef, 4)
 
 ### OAL
 
-Outcome-adaptive lasso (Shortreed & Ertefaie 2017) with `oalasso::oal()` (guide §3.5.1). It
-standardizes the covariates, gets the outcome coefficients $\tilde\beta_j$ from `lm(Y ~ A + X)`, uses
-the penalty $|\tilde\beta_j|^{-\gamma}$ over the paper's grid ($\lambda_n = n^\delta$,
-$\gamma = 2(3 - \delta)$), picks the fit with the smallest wAMD and clips the PS. Y only sets the
-penalties; it is never a predictor in the PS model.
 
 ```{r oal}
 ps_formula <- reformulate(X_vars, response = "sjl_ge1h")
@@ -157,8 +152,6 @@ invisible(dev.off())
 
 ### IPW (stabilized)
 
-Stabilized weights (guide §8.1): $sw = A \cdot P(A=1)/PS + (1-A) \cdot P(A=0)/(1-PS)$, capped at
-`w_cap` = 10.
 
 ```{r weights}
 p_trt  <- mean(ds$sjl_ge1h)
@@ -227,9 +220,6 @@ ggsave(file.path(out_dir, "love_plot_cobalt.png"), lp, width = 7, height = 8.5, 
 
 #### IPW
 
-Weighted MSM `Y ~ A` with the capped stabilized weights `sw` (guide §8.1). The coefficient on
-`sjl_ge1h` is the IPW estimate of the ACE. The `svyglm` SE treats the weights as fixed and ignores
-the PS (OAL) estimation, so the bootstrap SE is the one to report.
 
 ```{r ipw}
 ds$sw     <- sw
@@ -270,7 +260,7 @@ sit at about the same height.
 
 ```{r strata-box, fig.width=7, fig.height=4.5, out.width="70%"}
 boxplot(ps ~ ds$sjl_ge1h + strata, col = c("salmon", "lightblue"),
-        at = rep(0:4 * 3, each = 2) + 1:2, xaxt = "n",     # pairs per stratum, gap between strata
+        at = rep(0:4 * 3, each = 2) + 1:2, xaxt = "n",    
         xlab = "PS stratum (quintile)", ylab = "estimated propensity score (OAL)",
         main = "Propensity score within each stratum")
 axis(1, at = 0:4 * 3 + 1.5, labels = levels(strata))
@@ -419,9 +409,6 @@ c(ACE = ace_tmle, IF_SE = tmle_if_se, CI = est$CI, p = est$pvalue)
 
 ### Bootstrap SEs
 
-B = 500 resamples, refitting the whole pipeline in each one (guide §6.1): OAL selection and PS,
-capped stabilized weights, then IPW, stratification and AIPW. Matching keeps its Abadie–Imbens SE
-and TMLE its influence-function SE.
 
 ```{r boot-fun}
 # whole pipeline on a data set d: OAL PS -> capped stabilized weights -> IPW, stratification, AIPW
@@ -447,13 +434,10 @@ est_fun <- function(d) {
   aipw <- mean((a * y - (a - ps) * m1) / ps) - mean(((1 - a) * y + (a - ps) * m0) / (1 - ps))
   c(IPW = ipw, Stratification = strat, AIPW = aipw)
 }
-rbind(est_fun = est_fun(ds), chunks = c(ace_ipw, ace_strat, ace_dr))   # must agree
+rbind(est_fun = est_fun(ds), chunks = c(ace_ipw, ace_strat, ace_dr))   
 ```
 
-The resample indices are drawn upfront with the seed, so the replicates can run in parallel
-(PSOCK cluster, works on Windows) and give the same results as a serial run. The run is saved to
-`boot_estimates.csv` and a later knit reads it. Set `boot_rerun <- TRUE` to rerun (e.g. after a
-pipeline change).
+
 
 ```{r boot}
 boot_file <- file.path(out_dir, "boot_estimates.csv")
@@ -461,7 +445,7 @@ if (file.exists(boot_file) && !boot_rerun) {
   boot <- read.csv(boot_file)
 } else {
   set.seed(931)
-  idx <- replicate(B, sample(n, replace = TRUE), simplify = FALSE)   # all resamples drawn upfront
+  idx <- replicate(B, sample(n, replace = TRUE), simplify = FALSE)   
 
   cl <- makeCluster(detectCores() - 2)
   invisible(clusterEvalQ(cl, library(oalasso)))
@@ -505,11 +489,11 @@ write.csv(ace_tab, file.path(out_dir, "ace_estimates.csv"), row.names = FALSE)
 - forest plot of ACEs
 
 ```{r forest, fig.width=7, fig.height=4, out.width="75%"}
-fp <- ggplot(ace_tab, aes(x = ACE, y = factor(method, levels = rev(method)),   # first method on top
+fp <- ggplot(ace_tab, aes(x = ACE, y = factor(method, levels = rev(method)),  
                           colour = method == "Naive")) +
   geom_vline(xintercept = 0, linetype = 2, colour = "grey40") +
   geom_pointrange(aes(xmin = CI_low, xmax = CI_high)) +
-  geom_text(aes(label = sprintf("%.2f (SE %.2f)", ACE, SE)), vjust = -1, size = 3.5) +   # above point
+  geom_text(aes(label = sprintf("%.2f (SE %.2f)", ACE, SE)), vjust = -1, size = 3.5) +   
   scale_colour_manual(values = c("TRUE" = "grey50", "FALSE" = "#3D5A80"), guide = "none") +
   labs(x = "ACE: difference in PHQ-9 score (95% CI)", y = NULL,
        title = "Effect of social jetlag >= 1 h on PHQ-9") +

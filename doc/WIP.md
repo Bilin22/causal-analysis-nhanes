@@ -63,6 +63,9 @@ US adults? Data: NHANES 2021–2023. The full plan is in `doc/method.md`.
   short OAL grid table, top 10 rows of the balance table, coefficient tables instead of full model
   summaries, no `dev.copy` / `dev.off` output, and smaller figures on the page. All files in
   `results/analysis/` are byte-identical to before.
+- **Explanatory text trimmed** from both scripts (the notes above the OAL, IPW, bootstrap and
+  raw-balance chunks, and some inline comments). Both PDFs re-knit: still 12 and 8 pages, all
+  estimates unchanged.
 - **README summary of findings** (`README.md`, "Summary of findings"): the ACE table
   and the key points from the Findings below.
 - **Report draft merged into `report/main.tex`.** The teammate's full draft (`report/final report.tex`,
